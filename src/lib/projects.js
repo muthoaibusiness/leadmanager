@@ -178,6 +178,8 @@ const nameOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }
 export function planProjects() {
   return listProjects().sort((a, b) => (b.floorPlans.length > 0) - (a.floorPlans.length > 0) || nameOrder.compare(a.name || '', b.name || ''));
 }
+// A project's cover photo: the first picture in its media, else its first legacy image ('' when none).
+export const projectCover = (p) => p?.media?.images?.[0]?.url || p?.images?.[0] || '';
 export function getProjectById(id) { return toProject(getProperty(id)); }
 
 // ── inventory summary (Projects list, its KPI strip, the page subtitle) ──────
