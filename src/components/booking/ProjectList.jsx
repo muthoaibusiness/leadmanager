@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import Mi from '../Mi.jsx';
-import { projectInventory } from '../../lib/projects.js';
+import { projectInventory, projectCover } from '../../lib/projects.js';
+import { bookingPlans } from '../../lib/floorText.js';
 import { getProperty } from '../../lib/db.js';
 import { canSee } from '../../lib/constants.js';
 import { useApp } from '../../context/AppContext.jsx';
 import useProjectNav from '../../hooks/useProjectNav.js';
 
 // Booking, step one: every project as a card. A project opens on its floors
-// (and then its shops); one with no floor plan yet cannot be booked from here
+// (and then its shops); one with no floors to book yet (no floor plan, and not a
+// residential tower whose unit names carry their floor) cannot be booked from here
 // and says so. Whoever manages projects can also add one here, edit its details, or
 // open its floor plans and units.
 export default function ProjectList({ projects, onPick }) {
@@ -46,8 +48,8 @@ export default function ProjectList({ projects, onPick }) {
           <div className="bkp-grid">
             {shown.map(p => {
               const inv = projectInventory(p);
-              const cover = p.media?.images?.[0]?.url || p.images?.[0] || '';
-              const ready = p.floorPlans.length > 0;
+              const cover = projectCover(p);
+              const ready = bookingPlans(p).length > 0; // drawn floor plans, or a residential tower's floors
               return (
                 <div key={p.id} className="bkp-item">
                 <button type="button" className="bkp-card" disabled={!ready} onClick={() => onPick(p.id)}

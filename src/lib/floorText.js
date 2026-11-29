@@ -579,3 +579,27 @@ export function stackOf(project, plans) {
   const all = rows.flatMap(r => r.shops.map(s => ({ ...s, plan: r.plan })));
   return { rows, cols, all };
 }
+
+// The floors Booking shows for a project. Drawn floor plans when the project has them. A residential
+// project with none is booked from the building grid anyway: its floors come from the unit names
+// (A1 is on floor 1, B12 on floor 12), one grid floor per number, each holding that floor's units
+// (one column per unit type, so one unit a floor gives one column). Nothing is saved: the floors exist
+// only while Booking is on screen, and a project whose unit names carry no floor number has none.
+export function bookingPlans(project) {
+  const drawn = [...(project?.floorPlans || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (drawn.length || !/residential/i.test(project?.purpose || '')) return drawn;
+  const floors = new Map();
+  for (const v of project?.variants || []) {
+    for (const u of v.units || []) {
+      const m = /(\d+)\s*$/.exec(String(u.id || ''));
+      if (!m) return [];
+      const n = Number(m[1]);
+      if (!floors.has(n)) floors.set(n, []);
+      floors.get(n).push(u.id);
+    }
+  }
+  return [...floors.keys()].sort((a, b) => a - b).map(n => ({
+    id: `auto-${project.id}-f${n}`, name: `Floor ${n}`, grid: true, order: n, auto: true,
+    boxes: floors.get(n).map((unitId, i) => ({ id: `auto-${unitId}`, x: i, y: 0, w: 1, h: 1, unitId })),
+  }));
+}

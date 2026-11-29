@@ -3,10 +3,10 @@ import { useApp } from '../../context/AppContext.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import useLeadBook from '../../hooks/useLeadBook.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
-import { planProjects, maskProject, projectsFor } from '../../lib/projects.js';
+import { planProjects, maskProject, projectCover, projectsFor } from '../../lib/projects.js';
 import { canCustomers, canPrices } from '../../lib/constants.js';
 import { byCode } from '../../lib/floorPlan.js';
-import { textFloor, landmarks, floorCode } from '../../lib/floorText.js';
+import { textFloor, landmarks, floorCode, bookingPlans } from '../../lib/floorText.js';
 import ShopCard from './ShopCard.jsx';
 import FloorCanvas from './FloorCanvas.jsx';
 import ProjectList from './ProjectList.jsx';
@@ -47,7 +47,12 @@ export default function ShopBookingView() {
   const [ptab, setPtab] = useNavState('booking.ptab', 'booking');
   // customers and prices the account may not see never reach the booking screens
   const access = { customers: canCustomers(user), prices: canPrices(user) };
-  const allProjects = projectsFor(user, planProjects()).map(p => maskProject(p, access));
+  // The projects this account may book (projectsFor), with a cover photo first, then the bookable ones
+  // (drawn floor plans, or a residential tower's floors from its unit names), then the rest, each group
+  // in Available Units order.
+  const allProjects = projectsFor(user, planProjects()).map(p => maskProject(p, access))
+    .map((p, i) => ({ p, i, pic: !!projectCover(p), ok: bookingPlans(p).length > 0 }))
+    .sort((a, b) => (b.pic - a.pic) || (b.ok - a.ok) || (a.i - b.i)).map(x => x.p);
   const project = allProjects.find(p => p.id === bookProj) || null;
   if (!project) return <ProjectList projects={allProjects} onPick={(id) => setBookProj(id)} />;
   return (
@@ -80,7 +85,7 @@ function ProjectBooking({ project, onBack }) {
   const [shopCode, setShopCode] = useNavState('booking.shop', null);
   const [zoom, setZoom] = useNavState('booking.zoom', 1);
 
-  const plans = sortPlans(project?.floorPlans || []);
+  const plans = sortPlans(bookingPlans(project));
   // The picked floor, else the ground floor if it has units, else the lowest floor that does.
   const hasShops = (p) => textFloor(project, p).counts.total > 0;
   const plan = plans.find(p => p.id === floorId)
