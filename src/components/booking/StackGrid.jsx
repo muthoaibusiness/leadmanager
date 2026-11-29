@@ -5,7 +5,8 @@ import ShopCard from './ShopCard.jsx';
 // Booking for a residential tower: the whole building on one screen, a row per floor (top floor
 // first) and a column per unit type (Unit A, Unit B …). Floors marked `grid: true` in the project's
 // floor plans take part; the others (ground, roof) are left out.
-// A column's caption comes from the unit type's `position` (Front, Back …).
+// A column's caption comes from the unit type's `position` (Front, Back …) and its size, so the
+// units below don't repeat it (one whose size differs from its type still shows its own).
 
 const STATUS_LABEL = { available: 'Available', hold: 'On hold', sold: 'Sold' };
 
@@ -16,7 +17,7 @@ export function StackTable({ rows, cols, shopCode = null, onPick, focus = null }
       <div className="stk-row stk-head">
         <span />
         {cols.map(v => (
-          <span key={v.id} className="stk-col"><b>{v.name}</b>{v.position && <i>{v.position}</i>}</span>
+          <span key={v.id} className="stk-col"><b>{v.name}</b>{(v.position || v.size > 0) && <i>{[v.position, v.size > 0 ? `${v.size.toLocaleString('en-IN')} sft` : ''].filter(Boolean).join(' · ')}</i>}</span>
         ))}
       </div>
       {rows.map(({ plan, shops }) => (
@@ -33,7 +34,9 @@ export function StackTable({ rows, cols, shopCode = null, onPick, focus = null }
                 aria-label={`${s.code}, ${plan.name}, ${s.look.label}`}>
                 <b>{s.code}</b>
                 <span>{s.look.color ? s.look.label : STATUS_LABEL[s.status] || s.look.label}</span>
-                <em>{s.status === 'available' && s.price ? takaShort(s.price) : `${s.size || ''}${s.size ? ' sft' : ''}`}</em>
+                {/* the size is in the column heading; a unit shows its own only when it differs */}
+                {(s.status === 'available' && s.price) ? <em>{takaShort(s.price)}</em>
+                  : (s.size && s.size !== v.size) ? <em>{s.size} sft</em> : null}
               </button>
             );
           })}

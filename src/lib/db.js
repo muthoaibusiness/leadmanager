@@ -1274,18 +1274,30 @@ function propRow(p) {
   delete row.unit_statuses;
   return row;
 }
+// Only the columns an edit actually changed (plus updated_at). Writing the whole row let a tab that
+// loaded the project earlier put its old copy of every other column back (units, handover, land size
+// …) whenever someone saved one field there, undoing changes made elsewhere in the meantime.
+function changedRow(before, after) {
+  const was = propRow(before || {}), now = propRow(after);
+  const row = { updated_at: now.updated_at };
+  Object.keys(now).forEach(k => {
+    if (k !== 'id' && k !== 'updated_at' && JSON.stringify(now[k]) !== JSON.stringify(was[k])) row[k] = now[k];
+  });
+  return row;
+}
 
 export function updatePropertyFn(id, upd) {
-  let updatedProp;
+  let before, updatedProp;
   const patch = withoutPlans(upd);
   mutate(db => {
     const i = (db.properties || []).findIndex(p => p.id === id);
     if (i >= 0) {
+      before = db.properties[i];
       db.properties[i] = { ...db.properties[i], ...patch, updatedAt: now_() };
       updatedProp = db.properties[i];
     }
   });
-  if (updatedProp) sbUpdate('properties', id, propRow(updatedProp));
+  if (updatedProp) sbUpdate('properties', id, changedRow(before, updatedProp));
 }
 
 export function deletePropertyFn(id) {
@@ -1327,7 +1339,7 @@ export async function updatePropertyChecked(id, upd) {
   if (!cur) return { ok: false, error: 'this project no longer exists' };
   const ts = now_();
   const patch = withoutPlans(upd);
-  const res = await sbUpdate('properties', id, propRow({ ...cur, ...patch, updatedAt: ts }));
+  const res = await sbUpdate('properties', id, changedRow(cur, { ...cur, ...patch, updatedAt: ts }));
   if (!res.ok) return { ok: false, error: writeError(res) };
   mutate(db => {
     const i = (db.properties || []).findIndex(x => x.id === id);
