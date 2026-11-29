@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import useLeadBook from '../../hooks/useLeadBook.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
-import { planProjects, maskProject, projectCover } from '../../lib/projects.js';
+import { planProjects, maskProject, projectCover, projectsFor } from '../../lib/projects.js';
 import { canCustomers, canPrices } from '../../lib/constants.js';
 import { byCode } from '../../lib/floorPlan.js';
 import { textFloor, landmarks, floorCode, bookingPlans } from '../../lib/floorText.js';
@@ -47,9 +47,10 @@ export default function ShopBookingView() {
   const [ptab, setPtab] = useNavState('booking.ptab', 'booking');
   // customers and prices the account may not see never reach the booking screens
   const access = { customers: canCustomers(user), prices: canPrices(user) };
-  // Projects with a cover photo first, then the bookable ones (drawn floor plans, or a residential
-  // tower's floors from its unit names), then the rest, each group in Available Units order.
-  const allProjects = planProjects().map(p => maskProject(p, access))
+  // The projects this account may book (projectsFor), with a cover photo first, then the bookable ones
+  // (drawn floor plans, or a residential tower's floors from its unit names), then the rest, each group
+  // in Available Units order.
+  const allProjects = projectsFor(user, planProjects()).map(p => maskProject(p, access))
     .map((p, i) => ({ p, i, pic: !!projectCover(p), ok: bookingPlans(p).length > 0 }))
     .sort((a, b) => (b.pic - a.pic) || (b.ok - a.ok) || (a.i - b.i)).map(x => x.p);
   const project = allProjects.find(p => p.id === bookProj) || null;
