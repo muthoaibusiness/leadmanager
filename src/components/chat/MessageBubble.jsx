@@ -36,6 +36,8 @@ const DOC_ICON = (mime = '', name = '') => {
 export default function MessageBubble({ msg, onRetry, onOpenImage, replyTo }) {
   const [imgErr, setImgErr] = useState(false);
   const out = msg.direction === 'OUT';
+  // The bot's replies are marked "AI" under the bubble; a person's show their name on top.
+  const ai = out && senderDisplayTag(msg.senderName) === 'AI AGENT';
   const tick = TICK[msg.status] || TICK.SENT;
   // Media carries its text in `caption`; a plain text message uses `body`.
   const text = msg.type === 'text' ? msg.body : msg.caption;
@@ -48,8 +50,8 @@ export default function MessageBubble({ msg, onRetry, onOpenImage, replyTo }) {
 
   return (
     <div className={`wa-row${out ? ' out' : ''}`}>
-      <div className={`wa-bub${out ? ' out' : ''}${msg.status === 'FAILED' ? ' failed' : ''}`}>
-        {out && msg.senderName && (
+      <div className={`wa-bub${out ? ' out' : ''}${ai ? ' ai' : ''}${msg.status === 'FAILED' ? ' failed' : ''}`}>
+        {out && !ai && msg.senderName && (
           <div className="wa-src-chip">{senderDisplayTag(msg.senderName)}</div>
         )}
         {replySnippet && (
@@ -86,7 +88,7 @@ export default function MessageBubble({ msg, onRetry, onOpenImage, replyTo }) {
         {text && <div className="wa-txt">{text}</div>}
 
         <div className="wa-meta">
-          <span className="wa-time">{fmtTime(msg.waTimestamp)}</span>
+          <span className="wa-time">{ai && <b className="wa-ai">AI · </b>}{fmtTime(msg.waTimestamp)}</span>
           {out && <Mi className={`wa-tk ${tick.cls}`} style={{ fontSize: '15px' }}>{tick.ico}</Mi>}
         </div>
 

@@ -8,6 +8,7 @@ import { toProject, saveProject } from '../../lib/projects.js';
 import { uploadProjectMedia } from '../../lib/supabase.js';
 import { PROJECT_TYPES, PROPERTY_STATUS } from '../../lib/constants.js';
 import { taka } from '../../lib/floorPlan.js';
+import { SEND_KINDS, SEND_MAX_MB, projectSendFiles, sendTypeOf } from '../../lib/projectSend.js';
 import '../booking/ShopBooking.css';
 import './AddPropertyWizard.css';
 
@@ -22,6 +23,7 @@ const STEPS = [
   ['building', 'Building', 'Land, storeys, handover'],
   ['types', 'Unit types', 'Sizes and rates'],
   ['media', 'Photos & files', 'Cover, PDFs, links'],
+  ['send', 'Send to clients', 'Brochure, plans, payment…'],
 ];
 const KIND_ICON = { Residential: 'home', Commercial: 'storefront' };
 const KIND_HINT = { Residential: 'Apartments, duplexes, villas', Commercial: 'Shops, offices, showrooms' };
@@ -43,6 +45,7 @@ function fromProject(p) {
       beds: str(v.beds || ''), baths: str(v.baths || ''), prefix: str(v.unitPrefix), units: v.units || [], count: '', fresh: false,
     })),
     images: pr.media.images.map(i => ({ ...i })), docs: pr.media.docs.map(d => ({ ...d })), links: pr.media.links.map(l => ({ ...l })),
+    send: projectSendFiles(pr),
   };
 }
 
@@ -55,15 +58,18 @@ export default function EditProjectModal() {
   const [photos, setPhotos] = useState([]); // { file, url } waiting to upload
   const [pdfs, setPdfs] = useState([]);
   const [lk, setLk] = useState({ url: '', label: '' });
+  // Send to clients: files waiting to upload per kind, and the one link being typed.
+  const [sendNew, setSendNew] = useState({});
+  const [sendLk, setSendLk] = useState({ kind: 'brochure', url: '', name: '' });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
   if (useChanged(isOpen ? propEdit : null) && isOpen && propEdit?.id) {
     const init = fromProject(propEdit);
-    setF(init); setBase(JSON.stringify(init)); setStep(0); setPhotos([]); setPdfs([]); setLk({ url: '', label: '' }); setErr(''); setSaving(false);
+    setF(init); setBase(JSON.stringify(init)); setStep(0); setPhotos([]); setPdfs([]); setLk({ url: '', label: '' }); setSendNew({}); setSendLk({ kind: 'brochure', url: '', name: '' }); setErr(''); setSaving(false);
   }
 
-  const dirty = () => !!f && (JSON.stringify(f) !== base || photos.length + pdfs.length > 0);
+  const dirty = () => !!f && (JSON.stringify(f) !== base || photos.length + pdfs.length > 0 || Object.values(sendNew).some(l => l.length > 0));
   const g = useDiscardGuard({ isOpen: isOpen && !!f, isDirty: dirty, onClose: closeModal, busy: saving, ask: { title: 'Discard your changes?', description: 'The edits have not been saved.' } });
   if (!isOpen || !f || !propEdit?.id) return null;
 
@@ -96,6 +102,26 @@ export default function EditProjectModal() {
     up({ links: [...f.links, { url: lk.url.trim(), label: lk.label.trim() || lk.url.trim() }] });
     setLk({ url: '', label: '' });
   };
+  const addSendFiles = (kind, list) => {
+    const accept = SEND_KINDS.find(k => k.key === kind).accept.split(',');
+    const bads = [];
+    const ok = [...list].filter(file => {
+      if (!accept.includes(file.type)) { bads.push(`${file.name}: this slot takes ${accept.map(a => a.split('/')[1].toUpperCase()).join(', ')}`); return false; }
+      const cap = SEND_MAX_MB[sendTypeOf({ url: '', mime: file.type }, kind).type];
+      if (file.size > cap * 1024 * 1024) { bads.push(`${file.name}: over ${cap} MB, WhatsApp's limit`); return false; }
+      return true;
+    });
+    if (ok.length) setSendNew(s => ({ ...s, [kind]: [...(s[kind] || []), ...ok.map(file => ({ file }))] }));
+    if (bads.length) showToast(bads.join(' · '), 'err');
+  };
+  const addSendLink = () => {
+    const url = sendLk.url.trim();
+    if (!/^https?:\/\//i.test(url)) { showToast('Paste a full link starting with https://', 'err'); return; }
+    const kind = sendLk.kind;
+    up({ send: { ...f.send, [kind]: [...f.send[kind], { url, name: sendLk.name.trim() || SEND_KINDS.find(k => k.key === kind).label }] } });
+    setSendLk(s => ({ ...s, url: '', name: '' }));
+  };
+  const dropSend = (kind, i) => up({ send: { ...f.send, [kind]: f.send[kind].filter((_, j) => j !== i) } });
   const makeCover = (i) => up({ images: [f.images[i], ...f.images.filter((_, j) => j !== i)] });
 
   const save = async () => {
@@ -115,6 +141,15 @@ export default function EditProjectModal() {
       if (!r.ok) { setSaving(false); setErr(`Not saved: ${d.file.name} could not be uploaded (${r.error}).`); return; }
       docs.push({ label: d.file.name, url: r.url });
     }
+    const send = Object.fromEntries(Object.entries(f.send).map(([k, l]) => [k, l.map(x => ({ ...x }))]));
+    for (const [kind, list] of Object.entries(sendNew)) {
+      for (const [i, n] of list.entries()) {
+        const ext = (n.file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const r = await uploadProjectMedia(n.file, `${cid}/${propEdit.id}/send/${kind}-${Date.now()}-${i}.${ext}`);
+        if (!r.ok) { setSaving(false); setErr(`Not saved: ${n.file.name} could not be uploaded (${r.error}).`); return; }
+        send[kind].push({ url: r.url, name: n.file.name, mime: n.file.type });
+      }
+    }
     const variants = f.types.map(t => {
       const made = t.fresh ? Array.from({ length: Math.max(0, parseInt(t.count, 10) || 0) }, (_, i) => ({ id: `${t.prefix.trim()}${i + 1}`, status: 'available' })) : t.units;
       return {
@@ -128,7 +163,7 @@ export default function EditProjectModal() {
       landArea: f.landArea.trim(), storeys: f.storeys.trim(), facing: f.facing.trim(), construction: Math.max(0, Math.min(100, num(f.construction))),
       sizeText: f.sizeText.trim(), amenities: f.amenities.split(',').map(s => s.trim()).filter(Boolean),
       fastClosePct: num(f.fastClosePct), fastCloseDays: parseInt(f.fastCloseDays, 10) || 0,
-      variants, media: { images, docs, links: f.links }, images: images.map(i => i.url).filter(Boolean).slice(0, 3),
+      variants, media: { images, docs, links: f.links, send }, images: images.map(i => i.url).filter(Boolean).slice(0, 3),
     });
     setSaving(false);
     if (!res.ok) { setErr(`Not saved: ${res.error}. Your changes are still here.`); return; }
@@ -292,6 +327,42 @@ export default function EditProjectModal() {
                     <input value={lk.label} onChange={e => setLk(s => ({ ...s, label: e.target.value }))} placeholder="Brochure" onKeyDown={e => { if (e.key === 'Enter') addLink(); }} /></label>
                 </div>
                 <button type="button" className="bk-btn" onClick={addLink} disabled={!lk.url.trim()}><Mi>add</Mi>Add link</button>
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                <p className="bk-hint">What agents send a client from Conversations, for leads tagged with this project. A slot left empty uses the WhatsApp bot's file for this project, if it has one.</p>
+                {SEND_KINDS.map(k => {
+                  const saved = f.send[k.key], fresh = sendNew[k.key] || [];
+                  return (
+                    <div className="pw-type pw-send" key={k.key}>
+                      <div className="pw-type-h">
+                        <span className="pw-send-t"><Mi>{k.icon}</Mi><b>{k.label}</b><em className="bk-cap">{saved.length + fresh.length || 'empty'}</em></span>
+                        <label className="bk-btn"><Mi>upload</Mi>Upload
+                          <input type="file" hidden multiple accept={k.accept} onChange={e => { addSendFiles(k.key, e.target.files); e.target.value = ''; }} /></label>
+                      </div>
+                      {saved.map((x, i) => (
+                        <div key={x.url + i} className="pw-item"><Mi>{/^https?:.*\.(png|jpe?g|webp)(\?|$)/i.test(x.url) ? 'image' : 'description'}</Mi>
+                          <a href={x.url} target="_blank" rel="noreferrer">{x.name || x.url}</a>
+                          <button type="button" className="bk-close" aria-label={`Remove ${x.name || 'file'}`} onClick={() => dropSend(k.key, i)}><Mi>close</Mi></button></div>
+                      ))}
+                      {fresh.map((n, i) => (
+                        <div key={n.file.name + i} className="pw-item"><Mi>description</Mi><span>{n.file.name}</span><em className="bk-cap">new</em>
+                          <button type="button" className="bk-close" aria-label={`Remove ${n.file.name}`} onClick={() => setSendNew(s => ({ ...s, [k.key]: s[k.key].filter((_, j) => j !== i) }))}><Mi>close</Mi></button></div>
+                      ))}
+                    </div>
+                  );
+                })}
+                <div className="pw-grid pw-grid4">
+                  <div className="pw-f"><span className="bk-cap">Add a link to</span>
+                    <BkSelect label="Slot" value={sendLk.kind} onChange={v => setSendLk(s => ({ ...s, kind: v }))} options={SEND_KINDS.map(k => ({ value: k.key, label: k.label }))} /></div>
+                  <label className="pw-f"><span className="bk-cap">Link (Drive, website…)</span>
+                    <input value={sendLk.url} onChange={e => setSendLk(s => ({ ...s, url: e.target.value }))} placeholder="https://…" /></label>
+                  <label className="pw-f"><span className="bk-cap">Name shown to the client</span>
+                    <input value={sendLk.name} onChange={e => setSendLk(s => ({ ...s, name: e.target.value }))} placeholder="Payment plan.pdf" onKeyDown={e => { if (e.key === 'Enter') addSendLink(); }} /></label>
+                </div>
+                <button type="button" className="bk-btn" onClick={addSendLink} disabled={!sendLk.url.trim()}><Mi>add</Mi>Add link</button>
               </>
             )}
 

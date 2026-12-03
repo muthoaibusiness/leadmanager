@@ -17,9 +17,12 @@ const fmtWhen = (iso) => {
 
 // Conversation rail. Ordering is driven purely by last_message_at, so a realtime
 // insert naturally lifts its thread to the top without extra bookkeeping.
-export default function ChatList({ conversations, activeId, onSelect, connState, loading, canLoadMore, loadingMore, onLoadMore }) {
+// `isMine(c)`: the thread's lead is assigned to the viewer (the Mine tab). Without it there is no
+// Mine tab, only Unread and All.
+export default function ChatList({ conversations, activeId, onSelect, connState, loading, canLoadMore, loadingMore, onLoadMore, isMine = null }) {
   const [q, setQ] = useState('');
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [tab, setTab] = useState(isMine ? 'mine' : 'all');
+  const onlyUnread = tab === 'unread';
   const [account, setAccount] = useState('all');
 
   // Which WhatsApp numbers the viewer has threads on; the picker only shows
@@ -36,15 +39,17 @@ export default function ChatList({ conversations, activeId, onSelect, connState,
     return conversations
       .filter(c => account === 'all' || c.account === account)
       .filter(c => !onlyUnread || c.unreadCount > 0)
+      .filter(c => tab !== 'mine' || !isMine || isMine(c))
       .filter(c => !ql
         || (c.name || '').toLowerCase().includes(ql)
         || (c.phone || '').includes(ql)
         || (c.lastMessagePreview || '').toLowerCase().includes(ql))
       .sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
-  }, [conversations, q, onlyUnread, account]);
+  }, [conversations, q, onlyUnread, account, tab, isMine]);
 
   const scoped = account === 'all' ? conversations : conversations.filter(c => c.account === account);
   const totalUnread = scoped.reduce((s, c) => s + (c.unreadCount || 0), 0);
+  const mineCount = isMine ? scoped.filter(isMine).length : 0;
 
   return (
     <aside className="wa-list">
@@ -60,11 +65,10 @@ export default function ChatList({ conversations, activeId, onSelect, connState,
           <input placeholder="Search name, number or message" value={q} onChange={e => setQ(e.target.value)} />
           {q && <button className="wa-search-x" onClick={() => setQ('')}><Mi>close</Mi></button>}
         </div>
-        <div className="wa-filters">
-          <button className="bk-chip" aria-pressed={!onlyUnread} onClick={() => setOnlyUnread(false)}>All</button>
-          <button className="bk-chip" aria-pressed={onlyUnread} onClick={() => setOnlyUnread(true)}>
-            Unread{totalUnread > 0 ? ` (${totalUnread})` : ''}
-          </button>
+        <div className="wa-filters cvl-tabs" role="tablist" aria-label="Which chats">
+          {isMine && <button role="tab" aria-selected={tab === 'mine'} className="bk-chip" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>Mine <i>{mineCount}</i></button>}
+          <button role="tab" aria-selected={tab === 'unread'} className="bk-chip" aria-pressed={tab === 'unread'} onClick={() => setTab('unread')}>Unread{totalUnread > 0 && <i>{totalUnread}</i>}</button>
+          <button role="tab" aria-selected={tab === 'all'} className="bk-chip" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>All <i>{scoped.length}</i></button>
         </div>
         {accounts.length > 1 && (
           <div className="wa-filters" role="group" aria-label="WhatsApp number">
@@ -93,8 +97,8 @@ export default function ChatList({ conversations, activeId, onSelect, connState,
         {!loading && !rows.length && (
           <div className="wa-empty-sm">
             <Mi>chat_bubble_outline</Mi>
-            <p>{q || onlyUnread ? 'No conversation matches.' : 'No conversations yet.'}</p>
-            {!q && !onlyUnread && <span>Incoming WhatsApp messages will appear here.</span>}
+            <p>{q || tab !== 'all' ? 'No conversation matches.' : 'No conversations yet.'}</p>
+            {!q && tab === 'all' && <span>Incoming WhatsApp messages will appear here.</span>}
           </div>
         )}
 

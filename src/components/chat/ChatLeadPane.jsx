@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import Mi from '../Mi.jsx';
 import AdSourceCard from './AdSourceCard.jsx';
+import ChatSendPanel from './ChatSendPanel.jsx';
 import { useApp } from '../../context/AppContext.jsx';
-import { addLeadFn, getActs } from '../../lib/db.js';
+import { addLeadFn } from '../../lib/db.js';
 import { waLinkLead } from '../../lib/wa.js';
-import { avc, ini, fmtBDT, fmtAgo, leadDisplayStatus, scoreLead, scoreLabel, srclabel } from '../../lib/helpers.js';
+import { projectForLead } from '../../lib/projectSend.js';
+import { avc, ini, fmtBDT, leadDisplayStatus, srclabel } from '../../lib/helpers.js';
 
-// Right rail: who this conversation actually is in the CRM. Links the thread to
-// an existing lead when the phone matches, offers to create one when it doesn't,
-// and shows the ad referral that started the chat.
-export default function ChatLeadPane({ conv, lead, onLinked }) {
+// Right rail of Conversations: who this client is in the CRM, what they want, where they came
+// from, and the project files to send them. Links the thread to an existing lead when the phone
+// matches and offers to create one when it doesn't.
+export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisabled, onOpenLead }) {
   const { user, setPanLead, showToast } = useApp();
   const [creating, setCreating] = useState(false);
 
@@ -33,56 +35,42 @@ export default function ChatLeadPane({ conv, lead, onLinked }) {
     }
   };
 
-  const score = lead ? scoreLead(lead, getActs(lead.id)) : 0;
-  const sl = lead ? scoreLabel(score) : null;
   const ds = lead ? leadDisplayStatus(lead) : null;
+  const project = lead ? projectForLead(lead) : null;
+  const wants = project?.name || lead?.propertyInterest || '';
 
   return (
-    <aside className="wa-pane">
-      <div className="wa-pane-id">
+    <aside className="wa-pane cvp">
+      <section className="cvp-card cvp-who">
         {conv.avatarUrl
-          ? <img className="wa-pane-av wa-ci-img" src={conv.avatarUrl} alt="" />
-          : <div className="wa-pane-av" style={{ background: avc(conv.name || conv.phone) }}>{ini(conv.name || conv.phone)}</div>}
-        <div className="wa-pane-name">{conv.name || conv.phone}</div>
-        <a className="wa-pane-phone" href={`tel:${conv.phone}`}>{conv.phone}</a>
-      </div>
-
-      <AdSourceCard conv={conv} />
-
-      <div className="wa-src">
-        <div className="wa-src-head"><Mi>account_circle</Mi><span>CRM record</span></div>
-
-        {!lead && (
-          <div className="wa-nolead">
-            <p>No lead matches this number.</p>
-            <button className="btn btn-p wa-fullbtn" disabled={creating} onClick={createLead}>
-              <Mi>person_add</Mi>{creating ? 'Creating…' : 'Create lead'}
-            </button>
-          </div>
+          ? <img className="cvp-av" src={conv.avatarUrl} alt="" />
+          : <span className="cvp-av" style={{ '--av': avc(conv.name || conv.phone) }}>{ini(conv.name || conv.phone)}</span>}
+        <div className="cvp-who-t">
+          <b>{lead?.name || conv.name || conv.phone}</b>
+          <a href={`tel:${conv.phone}`}>{conv.phone}</a>
+        </div>
+        {ds && <span className={`bdg ${ds.cls}`}>{ds.label}</span>}
+        {lead ? (
+          <button type="button" className="cvp-link" onClick={() => { onOpenLead?.(); setPanLead(lead.id); }}><Mi>open_in_new</Mi>Open lead{lead.assignedToName ? ` · ${lead.assignedToName}` : ''}</button>
+        ) : (
+          <button type="button" className="cvp-link" disabled={creating} onClick={createLead}><Mi>person_add</Mi>{creating ? 'Creating…' : 'No lead for this number. Create one'}</button>
         )}
+      </section>
 
-        {lead && (
-          <div className="wa-lead">
-            <div className="wa-lead-top">
-              <span className={`bdg ${ds.cls}`}>{ds.label}</span>
-              {sl && <span className="wa-score" style={{ color: sl.color, background: sl.bg }}>{sl.label} · {score}</span>}
-            </div>
+      {lead && (
+        <section className="cvp-card">
+          <span className="cvp-cap">Wants</span>
+          <b>{wants || 'No project tagged'}</b>
+          <p className="cvp-mu">{[lead.budget > 0 ? fmtBDT(lead.budget) : '', lead.city].filter(Boolean).join(' · ') || 'Budget not recorded'}</p>
+          <span className="cvp-cap">Came from</span>
+          <b>{srclabel(lead.source)}</b>
+          {conv.adMeta?.title && <p className="cvp-mu">“{conv.adMeta.title}”</p>}
+        </section>
+      )}
 
-            <div className="wa-ad-kv"><span className="wa-ad-k">Name</span><span className="wa-ad-v">{lead.name}</span></div>
-            {lead.email && <div className="wa-ad-kv"><span className="wa-ad-k">Email</span><span className="wa-ad-v">{lead.email}</span></div>}
-            <div className="wa-ad-kv"><span className="wa-ad-k">Source</span><span className="wa-ad-v">{srclabel(lead.source)}</span></div>
-            <div className="wa-ad-kv"><span className="wa-ad-k">Owner</span><span className="wa-ad-v">{lead.assignedToName || '—'}</span></div>
-            {lead.propertyInterest && <div className="wa-ad-kv"><span className="wa-ad-k">Interest</span><span className="wa-ad-v">{lead.propertyInterest}</span></div>}
-            {lead.budget > 0 && <div className="wa-ad-kv"><span className="wa-ad-k">Budget</span><span className="wa-ad-v">{fmtBDT(lead.budget)}</span></div>}
-            {lead.city && <div className="wa-ad-kv"><span className="wa-ad-k">City</span><span className="wa-ad-v">{lead.city}</span></div>}
-            <div className="wa-ad-kv"><span className="wa-ad-k">Updated</span><span className="wa-ad-v">{fmtAgo(lead.updatedAt)}</span></div>
+      {!lead && <AdSourceCard conv={conv} />}
 
-            <button className="btn btn-g wa-fullbtn" onClick={() => setPanLead(lead.id)}>
-              <Mi>open_in_new</Mi>Open full record
-            </button>
-          </div>
-        )}
-      </div>
+      <ChatSendPanel project={project} disabled={sendDisabled} onSend={onSend} />
     </aside>
   );
 }

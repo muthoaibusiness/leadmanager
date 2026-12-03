@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import Mi from '../Mi.jsx';
 import ChatThread from './ChatThread.jsx';
 import ChatComposer from './ChatComposer.jsx';
+import ChatLeadPane from './ChatLeadPane.jsx';
+import '../booking/ShopBooking.css';
+import '../views/Conversations.css';
 import { useApp } from '../../context/AppContext.jsx';
 import {
   waFindOrCreateConversation, waLoadMessages, waMarkRead, waSendMessage, waRetry,
@@ -17,6 +20,9 @@ export default function LeadChatModal() {
   const [conv, setConv] = useState(null);
   const [msgs, setMsgs] = useState([]);
   const [err, setErr] = useState('');
+  // The lead's side panel (who, wants, Send files), as on the Conversations page. Beside the chat
+  // on wide screens; on narrow ones it opens over the chat from the header's info button.
+  const [showSide, setShowSide] = useState(() => typeof window === 'undefined' || window.innerWidth > 900);
 
   const convIdRef = useRef(null);
   useEffect(() => {
@@ -133,7 +139,7 @@ export default function LeadChatModal() {
   return (
     <div className="mov on" onClick={e => { if (e.target === e.currentTarget) setChatTarget(null); }}>
       <div className="modal modal-chat" style={{
-        maxWidth: '680px',
+        maxWidth: showSide ? '1040px' : '680px',
         width: '94%',
         height: '84vh',
         maxHeight: '760px',
@@ -190,11 +196,21 @@ export default function LeadChatModal() {
             </div>
           </div>
 
-          <button className="m-x" onClick={() => setChatTarget(null)} aria-label="Close chat">
-            <Mi>close</Mi>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            {canAccess && (
+              <button className={`m-x lcm-info${showSide ? ' on' : ''}`} onClick={() => setShowSide(v => !v)}
+                aria-label={showSide ? 'Hide lead details' : 'Show lead details'} title={showSide ? 'Hide details' : 'Show details'}>
+                <Mi>info</Mi>
+              </button>
+            )}
+            <button className="m-x" onClick={() => setChatTarget(null)} aria-label="Close chat">
+              <Mi>close</Mi>
+            </button>
+          </div>
         </div>
 
+        <div className="lcm-body">
+        <div className="lcm-main">
         {/* Content body */}
         {!canAccess ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center', gap: '10px' }}>
@@ -233,6 +249,19 @@ export default function LeadChatModal() {
             />
           </div>
         )}
+        </div>
+        {canAccess && showSide && (
+          <div className="bkm lcm-side">
+            <ChatLeadPane
+              conv={shownConv || { id: '', phone: chatTarget.phone, name: chatTarget.name }}
+              lead={chatTarget}
+              onSend={handleSend}
+              sendDisabled={!!disabledReason}
+              onOpenLead={() => setChatTarget(null)}
+            />
+          </div>
+        )}
+        </div>
       </div>
     </div>
   );

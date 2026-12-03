@@ -169,11 +169,11 @@ export function isChatAdmin(user) {
   return !!user && (user.role === 'MANAGEMENT' || user.role === 'MASTER');
 }
 
-// Front-line agents are off by default — turned back on by flipping this one
-// line (or re-adding 'AGENT'/'EXECUTIVE' here) when the team is ready for
-// them to read/write WhatsApp chat themselves. Team Lead/Management/Master
-// keep access to monitor and reply.
-const CHAT_DENIED_ROLES = ['AGENT', 'EXECUTIVE'];
+// Agents and Meeting Agents chat with their own clients: they see only the threads of
+// leads assigned or forwarded to them (isLeadAssignedOrForwardedTo). Executive is a
+// blank-canvas role and stays out unless granted. Team Lead/Management/Master keep
+// access to monitor and reply.
+const CHAT_DENIED_ROLES = ['EXECUTIVE'];
 
 export function waCanChat(user, settings) {
   if (!user) return false;
