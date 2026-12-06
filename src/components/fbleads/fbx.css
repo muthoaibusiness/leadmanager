@@ -62,3 +62,24 @@
 .fbx .fbl-sw.on { border-color: var(--bk-accent); }
 .fbx .fbl-sw.on i { background: var(--bk-accent-ink); }
 /* ds-allow-hardcode:end */
+
+/* Add form › Find on Facebook (FbFormPicker.jsx) */
+/* ds-allow-hardcode:start */
+.fbx .fbp-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fbx .fbp-q { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--bk-bg); border: 1px solid var(--bk-line); border-radius: var(--rad-10, 10px); color: var(--bk-muted); }
+.fbx .fbp-q:focus-within { border-color: var(--bk-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bk-accent) 22%, transparent); }
+.fbx .fbp-q input:not([type]) { flex: 1; min-width: 0; border: 0; padding: 10px 0; background: transparent; box-shadow: none; outline: none; }
+.fbx .fbp-only { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--bk-fg); cursor: pointer; white-space: nowrap; }
+.fbx .fbp-only input { accent-color: var(--bk-accent); width: 16px; height: 16px; }
+.fbx .fbp-note { font-weight: 400; color: var(--bk-muted); padding: 6px 2px; }
+.fbx .fbp-note.bad { color: var(--bk-bad); }
+.fbx .fbp-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; border: 1px solid var(--bk-line); border-radius: var(--rad-10, 10px); background: var(--bk-bg); }
+.fbx .fbp-list button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--rad-8, 8px); background: transparent; color: var(--bk-fg); font: inherit; text-align: left; cursor: pointer; }
+.fbx .fbp-list button:hover:not(:disabled) { background: var(--bk-surface2); }
+.fbx .fbp-list button.on { border-color: var(--bk-accent); background: var(--bk-accent-soft); }
+.fbx .fbp-list button.on .mi { color: var(--bk-accent); }
+.fbx .fbp-list button:disabled { cursor: default; opacity: .6; }
+.fbx .fbp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fbx .fbp-main b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fbx .fbp-main small { font-family: var(--bk-mono); font-size: 12px; color: var(--bk-muted); }
+/* ds-allow-hardcode:end */

@@ -9,6 +9,8 @@ import { senderDisplayTag } from '../../lib/senderTag.js';
 import { getDB, getLead } from '../../lib/db.js';
 import { pushNotify } from '../../lib/pushNotify.js';
 import useChanged from '../../hooks/useChanged.js';
+import useLeadBook from '../../hooks/useLeadBook.js';
+import { avc, ini } from '../../lib/helpers.js';
 import {
   waLoadConversations, waLoadMessages, waMarkRead, waSendMessage, waRetry, waFetchAvatar,
   waSubscribe, matchLead, mergeStatus, isChatAdmin, waSeesAllChats, isLeadAssignedOrForwardedTo, waAiState,
@@ -34,7 +36,9 @@ export default function ConversationsView() {
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [connState, setConnState] = useState('connecting');
   const [loadErr, setLoadErr] = useState('');
-  const [showPane, setShowPane] = useState(true);
+  // The right rail sits beside the chat on wide screens; below 1320px it is a drawer over the
+  // chat (Conversations.css), so it starts closed there and opens from the info button.
+  const [showPane, setShowPane] = useState(() => typeof window === 'undefined' || window.innerWidth > 1320);
   const [aiState, setAiState] = useState(null);
   // Message-history pagination (older batches) and conversation-rail pagination.
   const [olderCursor, setOlderCursor] = useState(null);
@@ -50,20 +54,25 @@ export default function ConversationsView() {
   const visibleRef = useRef(true);
   useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
 
+  // Someone who sees only their own leads' chats needs those leads on hand to match threads
+  // to them (db.leads is only a cache of what has been looked at).
+  const seesAll = waSeesAllChats(user);
+  useLeadBook(!seesAll);
   const leads = useMemo(() => {
     void dbVersion; // recompute when a mutation bumps the DB version
     return getDB().leads || [];
   }, [dbVersion]);
+  // The CRM lead behind a thread: its linked lead, else the one with the same number.
+  const leadFor = (c) => (c.leadId ? getLead(c.leadId) || matchLead(c, leads) : matchLead(c, leads));
   // For non-admin agents: only show conversations for leads forwarded or assigned to this agent
   // One row per customer: the phone thread and the LID thread of the same number are
   // folded together (lib/waGroup.js). The stored threads stay separate.
   const visibleConvs = useMemo(() => {
-    const allowed = waSeesAllChats(user) ? convs : convs.filter(c => {
-      const l = c.leadId ? getLead(c.leadId) || matchLead(c, leads) : matchLead(c, leads);
-      return isLeadAssignedOrForwardedTo(l, user);
-    });
+    const allowed = seesAll ? convs : convs.filter(c => isLeadAssignedOrForwardedTo(leadFor(c), user));
     return groupByNumber(allowed);
-  }, [convs, user, leads]);
+  }, [convs, user, leads, seesAll]); // eslint-disable-line react-hooks/exhaustive-deps -- leadFor reads `leads`
+  // The Mine tab: threads whose lead is assigned to the viewer.
+  const isMine = useCallback((c) => leadFor(c)?.assignedTo === user?.id, [leads, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- leadFor reads `leads`
 
   // The open customer, whichever of their threads the id names.
   const active = useMemo(() => visibleConvs.find(c => c.id === activeId || c.memberIds.includes(activeId)) || null, [visibleConvs, activeId]);
@@ -331,6 +340,7 @@ export default function ConversationsView() {
           canLoadMore={canLoadMore}
           loadingMore={loadingMore}
           onLoadMore={loadMoreConvs}
+          isMine={isMine}
         />
 
         <section className="wa-main">
@@ -346,22 +356,24 @@ export default function ConversationsView() {
             <>
               <header className="wa-head">
                 <button className="wa-back" title="Back to chats" aria-label="Back to chats" onClick={() => setActiveId(null)}><Mi aria-hidden="true">arrow_back</Mi></button>
+                {active.avatarUrl
+                  ? <img className="cvh-av" src={active.avatarUrl} alt="" />
+                  : <span className="cvh-av" style={{ '--av': avc(active.name || active.phone) }}>{ini(active.name || active.phone)}</span>}
                 <div className="wa-head-id">
-                  <div className="wa-head-name">{active.name || active.phone}</div>
+                  <div className="wa-head-name">{lead?.name || active.name || active.phone}</div>
                   <div className="wa-head-sub">
-                    {active.phone}
+                    WhatsApp · {active.phone}
                     {active.source === 'AD' && <span className="wa-src-chip"><Mi>campaign</Mi>From ad</span>}
-                    {lead && <span className="wa-link-chip"><Mi>link</Mi>{lead.name}</span>}
-                    {aiState && active && aiState.convId === active.id && (
-                      <span className="wa-src-chip">
-                        {aiState.takeover ? 'Human takeover. AI paused'
-                          : aiState.repliesOn === false ? 'AI replies off'
-                          : aiState.repliesOn ? (aiState.trainerTest ? 'AI Trainer on' : 'AI replies on')
-                          : 'AI state: global'}
-                      </span>
-                    )}
                   </div>
                 </div>
+                {aiState && aiState.convId === active.id && (
+                  <span className={`cvh-ai${aiState.takeover || aiState.repliesOn === false ? '' : ' on'}`}>
+                    {aiState.takeover ? 'You are replying'
+                      : aiState.repliesOn === false ? 'AI replies off'
+                      : aiState.repliesOn ? (aiState.trainerTest ? 'AI trainer on' : 'AI is replying')
+                      : 'AI: default'}
+                  </span>
+                )}
                 <button
                   className={`wa-cbtn${showPane ? ' on' : ''}`}
                   title={showPane ? 'Hide details' : 'Show details'}
@@ -387,6 +399,8 @@ export default function ConversationsView() {
           <ChatLeadPane
             conv={active}
             lead={lead}
+            onSend={handleSend}
+            sendDisabled={!!disabledReason}
             onLinked={(id) => setConvs(prev => prev.map(c => (c.id === active.id ? { ...c, leadId: id } : c)))}
           />
         )}

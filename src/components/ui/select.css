@@ -1,5 +1,6 @@
 /* Select (ui/select.jsx): radix Select with theme tokens. */
-.sel { display: inline-flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* :not(tr): table rows use "sel" for a selected row (Accounts, Leads); this layout is only for the Select wrapper. */
+.sel:not(tr) { display: inline-flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sel-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--t3); }
 
 .sel-trigger {

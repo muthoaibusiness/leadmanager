@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Mi from '../Mi.jsx';
-import { projectInventory, projectCover } from '../../lib/projects.js';
+import { projectCover } from '../../lib/projects.js';
 import { bookingPlans } from '../../lib/floorText.js';
 import { getProperty } from '../../lib/db.js';
 import { canSee } from '../../lib/constants.js';
@@ -26,7 +26,6 @@ export default function ProjectList({ projects, onPick }) {
       <div className="bkp">
         <header className="bkp-head">
           <div>
-            <span className="bk-eyebrow">Booking</span>
             <h2>Choose a project</h2>
           </div>
           <div className="bkp-tools">
@@ -47,7 +46,6 @@ export default function ProjectList({ projects, onPick }) {
         ) : (
           <div className="bkp-grid">
             {shown.map(p => {
-              const inv = projectInventory(p);
               const cover = projectCover(p);
               const ready = bookingPlans(p).length > 0; // drawn floor plans, or a residential tower's floors
               return (
@@ -62,17 +60,7 @@ export default function ProjectList({ projects, onPick }) {
                   <span className="bkp-body">
                     <b>{p.name}</b>
                     <span className="bkp-addr">{p.address || 'No address yet'}</span>
-                    {ready ? (
-                      <span className="bkp-stats">
-                        <span><i className="bk-sw s-available" />{inv.available} open</span>
-                        <span><i className="bk-sw s-hold" />{inv.hold} held</span>
-                        <span><i className="bk-sw s-sold" />{inv.soldOnly} sold</span>
-                        {inv.landowner > 0 && <span><i className="bk-sw s-land" />{inv.landowner} landowner</span>}
-                      </span>
-                    ) : null}
-                    <span className="bkp-foot">
-                      {ready ? <span className="bkp-go">Choose a unit <Mi>arrow_forward</Mi></span> : (manage ? 'No floor plan yet. Use Plans & units to add one.' : 'No floor plan yet.')}
-                    </span>
+                    {!ready && <span className="bkp-foot">{manage ? 'No floor plan yet. Use Plans & units to add one.' : 'No floor plan yet.'}</span>}
                   </span>
                 </button>
                 {manage && (

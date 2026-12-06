@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Loader from '../ui/loader.jsx';
 import BkSelect from '../booking/BkSelect.jsx';
 import Mi from '../Mi.jsx';
+import FbFormPicker from '../fbleads/FbFormPicker.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { getDB } from '../../lib/db.js';
@@ -284,6 +285,8 @@ export default function FbLeadsView() {
           {tab === 'forms' && editing && (
             <section className="fbl-card">
               <h3>{editing.id ? 'Edit form' : 'Add form'}</h3>
+              <FbFormPicker connected={forms.filter((f) => f.id !== editing.id).map((f) => f.form_id)} selected={editing.form_id}
+                onPick={(pf) => setF({ form_id: pf.id, label: String(editing.label || '').trim() ? editing.label : pf.name })} />
               <label className="fbl-fld"><span>Facebook form id</span>
                 <input value={editing.form_id} onChange={(e) => setF({ form_id: e.target.value })} inputMode="numeric" placeholder="From Meta: Leads Center → the form" />
               </label>
