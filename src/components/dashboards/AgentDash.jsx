@@ -98,6 +98,9 @@ export default function AgentDash() {
   const pipe = useLeadCounts(pipeQ);
   const counts = useLeadCounts(cardQ);
   const contactRate = counts.sourced ? Math.round((counts.sourcedContacted || 0) / counts.sourced * 100) : 0;
+  // The rate with its working shown: "12 of 20 sourced leads contacted".
+  const rateVal = counts.sourced == null ? '—' : `${counts.sourcedContacted || 0} / ${counts.sourced}`;
+  const rateSub = 'sourced leads contacted';
   // A card shows the count the moment it lands; until then an em dash, which
   // reads as "still counting" rather than as a real zero.
   const n = (k) => (counts[k] == null ? '—' : counts[k]);
@@ -318,7 +321,7 @@ export default function AgentDash() {
           {tile('Contacted', n('connected'), 'reached', () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), counts.connected ? 'accent' : '')}
           {tile('Interested', n('interested'), 'qualified', () => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested }), counts.interested ? 'good' : '')}
           {tile('Meetings set', n('meetings'), periodSub, () => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings }), counts.meetings ? 'good' : '')}
-          {tile('Conversion rate', counts.sourced == null ? '—' : contactRate + '%', 'contacted ÷ sourced', () => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
+          {tile('Conversion rate', rateVal, rateSub, () => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
         </div>
 
         <SmartTodo />
@@ -355,16 +358,20 @@ export default function AgentDash() {
           somebody asks to see them. */}
       {/* Funnel order, then Conversion Rate (a ratio, not a stage). Each count
           is every lead that REACHED the stage; the pipeline below continues it. */}
-      <div className="grid-5">
+      <div className="grid-4">
         <StatCard val={n('leads')} label="Total Leads" sub={periodSub} onClick={() => setDetail({ title: 'Total Leads', query: cardQ.leads, total: counts.leads })} />
         <StatCard val={n('connected')} label="Contacted" tone={counts.connected ? 'accent' : ''} sub="reached" onClick={() => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected })} />
         <StatCard val={n('interested')} label="Interested" tone={counts.interested ? 'good' : ''} sub="qualified" onClick={() => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested })} />
         <StatCard val={n('meetings')} label="Meetings Set" tone={counts.meetings ? 'good' : ''} sub={periodSub} onClick={() => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings })} />
-        <StatCard val={counts.sourced == null ? '—' : contactRate + '%'} label="Conversion Rate" tone={contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : ''} sub="contacted ÷ sourced" onClick={() => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced })} />
       </div>
 
       {/* Meeting → visit pipeline */}
       {pipelineBlock}
+
+      {/* Third row: how many of the leads this agent sourced have been contacted */}
+      <div className="grid-4">
+        <StatCard val={rateVal} label="Conversion Rate" tone={contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : ''} sub={rateSub} onClick={() => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced })} />
+      </div>
 
       {/* Where leads drop off, and the last 30 days of stage events */}
       {conversionBlock}

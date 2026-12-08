@@ -3,7 +3,7 @@ import Mi from './Mi.jsx';
 import { LoadingBlock } from './Spinner.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import LogCall from './LogCall.jsx';
-import { getLead, getActs, ensureLead, ensureLeadActs, hasFullActs, changeStatus, doneVisit, deleteLead, logNoAnswer, noAnswerLock, attendMeeting, userNameById, MAX_ATTEMPTS, followUpBlock, setNoLongerResponding, clearFollowupSuppression } from '../lib/db.js';
+import { getLead, getActs, ensureLead, ensureLeadActs, hasFullActs, changeStatus, doneVisit, deleteLead, logNoAnswer, noAnswerLock, attendMeeting, userNameById, MAX_ATTEMPTS, followUpBlock, clearFollowupSuppression } from '../lib/db.js';
 import { hasColumn } from '../lib/supabase.js';
 import { fmtD, fmtDT, fmtBDT, rlabel, scoreLead, scoreLabel, leadDisplayStatus, fmtDateTimeAP } from '../lib/helpers.js';
 import ActivityTimeline from './ActivityTimeline.jsx';
@@ -183,16 +183,7 @@ function Actions({ l }) {
       .then(ok => { if (live) setHas0049(ok); });
     return () => { live = false; };
   }, []);
-  const mayStop = has0049 && !block && (l.assignedTo === user.id || supervisor);
   const mayResume = has0049 && !!l.followupSuppressedAt && l.followupSuppressedReason !== 'NOT_INTERESTED_X2' && supervisor;
-  const doStop = () => {
-    toast.confirm({
-      title: 'Stop follow-ups for this lead?',
-      description: 'The lead and its status stay as they are.',
-      confirmLabel: 'Stop follow-ups',
-      onConfirm: () => { setNoLongerResponding(l.id, user); refreshDB(); toastMsg(toast, 'Follow-ups stopped. No longer responding.', 'warn'); },
-    });
-  };
   const doResume = () => {
     clearFollowupSuppression(l.id, user);
     refreshDB();
@@ -250,12 +241,12 @@ function Actions({ l }) {
         <Mi>phone_callback</Mi>Contacted
       </button>
     );
-    // Interested is kept visible at every status: from INTERESTED on (PAST_QUALIFY)
-    // it is disabled (already qualified; re-marking would rewind a later stage)
-    // rather than hidden, so the same control sits in the same place on every lead.
-    const interested = PAST_QUALIFY.includes(s);
-    btns.push(
-      <button key="interested" className="btn btn-success btn-full" onClick={() => doStatus('INTERESTED')} disabled={interested}>
+    // Funnel order is kept, and a stage button that cannot apply is hidden, not
+    // greyed out: a New lead is Contacted first, and from INTERESTED on
+    // (PAST_QUALIFY) the lead is already qualified (re-marking would rewind a
+    // later stage). So Interested shows only between Contacted and qualified.
+    if (s !== 'NEW' && !PAST_QUALIFY.includes(s)) btns.push(
+      <button key="interested" className="btn btn-success btn-full" onClick={() => doStatus('INTERESTED')}>
         <Mi>thumb_up</Mi>Interested
       </button>
     );
@@ -385,11 +376,7 @@ function Actions({ l }) {
     );
   }
 
-  if (mayStop) btns.push(
-    <button key="no-longer" className="btn btn-g btn-full" onClick={doStop}>
-      <Mi>voice_over_off</Mi>No Longer Responding
-    </button>
-  );
+  // "No Longer Responding" is switched off. A lead already stopped can still be resumed.
   if (mayResume) btns.push(
     <button key="resume-fu" className="btn btn-g btn-full" onClick={doResume}>
       <Mi>alarm_on</Mi>Resume Follow-ups

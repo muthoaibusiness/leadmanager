@@ -27,4 +27,4 @@ export const NAV_META = {
 };
 
 // Pages kept out of the menus (sidebar and phone bottom bar). They still open from a link or a button.
-export const HIDDEN_NAV = ['reports', 'perfreports', 'pipeline', 'calendar', 'properties', 'inventory', 'publicproject', 'fbleads', 'metacapi'];
+export const HIDDEN_NAV = ['reports', 'perfreports', 'pipeline', 'calendar', 'properties', 'inventory', 'publicproject', 'fbleads', 'metacapi', 'customers'];
