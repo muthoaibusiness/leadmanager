@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { queryLeads, countLeads, fetchLeadProjects, fetchLastFollowups } from '../../lib/db.js';
 import { selfInvolved } from '../../lib/leadQuery.js';
-import { STATUS_LABELS, ROLES, canSee } from '../../lib/constants.js';
+import { STATUS_LABELS, ROLES, canSee, isNiHandler } from '../../lib/constants.js';
 import { rlabel } from '../../lib/helpers.js';
 import LeadTable, { PAGE_SIZE } from '../LeadTable.jsx';
 
@@ -102,7 +102,12 @@ export default function LeadsView() {
     // hold now plus the ones they have since forwarded on. Their scope is the
     // whole team, so it takes an explicit narrowing term. Any other pick is
     // that agent's current leads; ALL leaves the team scope untouched.
-    extra: !drillAgent && isTL && activeAgent === user.id ? [selfInvolved(user.id)] : [],
+    // Not Interested leads stay out of the list unless that status is picked.
+    // The Not Interested handler's whole scope is those leads, so it keeps them.
+    extra: [
+      ...(!drillAgent && isTL && activeAgent === user.id ? [selfInvolved(user.id)] : []),
+      ...(statusFilter !== 'NOT_INTERESTED' && !isNiHandler(user) ? ['status.not.eq.NOT_INTERESTED'] : []),
+    ],
     // Drilling into one person means their CURRENT book — the same set
     // AgentCard counts with getLeads(agent) — so it maps to assigned_to.
     agentId: drillAgent

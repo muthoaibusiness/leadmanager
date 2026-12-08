@@ -6,12 +6,14 @@ import KpiSheet from '../KpiSheet.jsx';
 import TargetCard from './TargetCard.jsx';
 import DashGreeting from './DashGreeting.jsx';
 import SuccessGauge from '../SuccessGauge.jsx';
+import useSuccessRate from '../../hooks/useSuccessRate.js';
+import RateCards from './RateCards.jsx';
 import ConversionPanel from './ConversionPanel.jsx';
 import SmartTodo from './SmartTodo.jsx';
 import Mi from '../Mi.jsx';
 import { LoadingBlock } from '../Spinner.jsx';
 import { scoreLead, periodLabel, leadDisplayStatus } from '../../lib/helpers.js';
-import { PAST_CONTACT, ROLES } from '../../lib/constants.js';
+import { ROLES } from '../../lib/constants.js';
 import { or, and, eq, lt, KPI, forwardedToRole } from '../../lib/leadQuery.js';
 import { panelConfigFor } from '../../lib/funnel.js';
 import useActWindow from '../../hooks/useActWindow.js';
@@ -20,11 +22,6 @@ import useIsPhone from '../../hooks/useIsPhone.js';
 import { PeriodSelect, CustomRange, SecHead } from './MobileBits.jsx';
 
 const CLOSED = ['DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST', 'NOT_INTERESTED'];
-
-// "Contacted" for the conversion rate, as a query term. agentPerf counts a lead
-// as contacted when it reached CONTACTED+ or has any logged call — call_count
-// includes no-answers there too, so this is the same rule, not a stricter one.
-const CONTACTED_TERM = or(`status.in.(${PAST_CONTACT.join(',')})`, 'call_count.gt.0');
 
 // Why a lead needs a touch now + its priority. 0 overdue · 1 never called · 2 due today
 function queueReason(lead, touched, todayStart, todayEnd) {
@@ -63,10 +60,6 @@ export default function AgentDash() {
       // above (created in the period), so Leads → Contacted → Interested →
       // Meetings Set reads as one funnel that only narrows.
       meetings: { ...base, kpi: 'meetingsSet', kpiArg: user.id },
-      // Conversion = contacted ÷ sourced, the same metric the Team Lead sees in
-      // Agent Performance. Two counts over the same population.
-      sourced: { ...base, kpi: 'sourced', kpiArg: user.id },
-      sourcedContacted: { ...base, kpi: 'sourced', kpiArg: user.id, extra: [CONTACTED_TERM] },
     };
   }, [user, win?.start, win?.end]);
 
@@ -97,10 +90,14 @@ export default function AgentDash() {
   }, [user]);
   const pipe = useLeadCounts(pipeQ);
   const counts = useLeadCounts(cardQ);
-  const contactRate = counts.sourced ? Math.round((counts.sourcedContacted || 0) / counts.sourced * 100) : 0;
-  // The rate with its working shown: "12 of 20 sourced leads contacted".
-  const rateVal = counts.sourced == null ? '—' : `${counts.sourcedContacted || 0} / ${counts.sourced}`;
-  const rateSub = 'sourced leads contacted';
+  const success = useSuccessRate(user);
+  // Conversion rate = the Contacted card × 100 ÷ the Total Leads card, so it always
+  // agrees with the two cards beside it (same leads, same date rule, same
+  // "contacted" test). The sub-line shows the two numbers it was made from.
+  const rateReady = counts.leads != null && counts.connected != null;
+  const contactRate = counts.leads ? Math.round((counts.connected || 0) * 100 / counts.leads) : 0;
+  const rateVal = rateReady ? contactRate + '%' : '—';
+  const rateSub = rateReady ? `${counts.connected} of ${counts.leads} contacted` : 'contacted ÷ total leads';
   // A card shows the count the moment it lands; until then an em dash, which
   // reads as "still counting" rather than as a real zero.
   const n = (k) => (counts[k] == null ? '—' : counts[k]);
@@ -191,22 +188,6 @@ export default function AgentDash() {
   const periodSub = periodLabel(dateRange);
   const panelCfg = panelConfigFor(user.role);
 
-  // Shared by the desktop layout and the phone layout below, so both render
-  // the same thing.
-  const greetSub = [
-    view.queue.length > 0 ? `${view.queue.length} ${view.queue.length === 1 ? 'lead' : 'leads'} to work today` : "You're all caught up.",
-    view.todayVisits.length > 0 ? `${view.todayVisits.length} ${view.todayVisits.length === 1 ? 'visit' : 'visits'} today` : '',
-  ].filter(Boolean).join(' · ');
-
-  // Visit → customer: plain cards, the same as the funnel row above.
-  const pipelineBlock = (
-      <div className="grid-4">
-        {STAGES.map(s => (
-          <StatCard key={s.key} val={stageVal(s.key)} label={s.label} tone={pipe[s.key] ? s.tone || '' : ''} onClick={() => openStage(s)} />
-        ))}
-      </div>
-  );
-
   // Where leads drop off, and the last 30 days of stage events
   const conversionBlock = (
       <ConversionPanel
@@ -293,7 +274,7 @@ export default function AgentDash() {
     );
     return (
       <div className="mh">
-        <DashGreeting user={user} sub={greetSub} />
+        <DashGreeting user={user} />
 
         <section className="mh-card mh-hero" aria-label="Today">
           <div className="mh-hero-top">
@@ -321,7 +302,7 @@ export default function AgentDash() {
           {tile('Contacted', n('connected'), 'reached', () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), counts.connected ? 'accent' : '')}
           {tile('Interested', n('interested'), 'qualified', () => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested }), counts.interested ? 'good' : '')}
           {tile('Meetings set', n('meetings'), periodSub, () => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings }), counts.meetings ? 'good' : '')}
-          {tile('Conversion rate', rateVal, rateSub, () => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
+          {tile('Conversion rate', rateVal, rateSub, () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
         </div>
 
         <SmartTodo />
@@ -350,7 +331,7 @@ export default function AgentDash() {
       <div className="iad-layout iad-top">
       <div className="iad-main">
       {/* Greeting */}
-      <DashGreeting user={user} sub={greetSub} />
+      <DashGreeting user={user} />
 
       {/* All-time totals — every lead received / actioned.
           Each value is a server-side count and each click fetches that set one
@@ -366,26 +347,39 @@ export default function AgentDash() {
       </div>
 
       {/* Meeting → visit pipeline */}
-      {pipelineBlock}
-
-      {/* Third row: how many of the leads this agent sourced have been contacted */}
       <div className="grid-4">
-        <StatCard val={rateVal} label="Conversion Rate" tone={contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : ''} sub={rateSub} onClick={() => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced })} />
+        {STAGES.map(s => (
+          <StatCard key={s.key} val={stageVal(s.key)} label={s.label} tone={pipe[s.key] ? s.tone || '' : ''} onClick={() => openStage(s)} />
+        ))}
       </div>
+
+      {/* The two headline rates. Conversion = Contacted ÷ Total Leads (the two
+          cards above); Success = deals won ÷ total leads. */}
+      <RateCards items={[
+        {
+          title: 'Conversion Rate', hint: 'Leads reached out of every lead you handle',
+          pct: rateReady ? contactRate : null, n: counts.connected, d: counts.leads,
+          tone: contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : 'warn',
+          onClick: () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }),
+        },
+        {
+          title: 'Success Rate', hint: 'Deals won out of every lead you handle',
+          pct: success.d == null ? null : success.pct, n: success.n, d: success.d,
+          tone: success.pct >= 20 ? 'good' : success.pct > 0 ? 'accent' : 'warn',
+        },
+      ]} />
 
       {/* Where leads drop off, and the last 30 days of stage events */}
       {conversionBlock}
 
+      {/* Monthly target, Today's visits and Upcoming visits are hidden on the
+          desktop dashboard for now (the phone layout still shows them). */}
+
       </div>
 
-        {/* Rail: follow-up to-do, monthly target, success rate, site visits */}
+        {/* Rail: follow-up to-do and follow-up activity */}
         <aside className="iad-rail">
-          {/* Smart To-Do + follow-up activity, stacked top to bottom */}
           <SmartTodo rail />
-          <TargetCard user={user} />
-          <SuccessGauge user={user} />
-          {todayVisitsCard}
-          {upcomingVisitsCard}
         </aside>
       </div>
 

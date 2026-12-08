@@ -1,0 +1,41 @@
+/* Conversion Rate / Success Rate cards (RateCards.jsx). Colours come from the
+   tokens only, so every design and both themes follow. */
+.rc-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.rc {
+  --rc-c: var(--accent);
+  position: relative; display: flex; align-items: center; gap: 24px;
+  padding: 20px 24px; overflow: hidden;
+  background: var(--surf); border: 1px solid var(--bd); border-radius: var(--rad-14, 14px);
+}
+.rc-good { --rc-c: var(--green); }
+.rc-accent { --rc-c: var(--accent); }
+.rc-warn { --rc-c: var(--orange); }
+.rc-click { cursor: pointer; transition: transform .15s ease, border-color .15s ease; }
+.rc-click:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rc-c) 55%, var(--bd)); }
+.rc-click:focus-visible { outline: 2px solid var(--rc-c); outline-offset: 2px; }
+
+/* The round bar: a grey track with a rounded arc on top, % in the middle. */
+.rc-ring { position: relative; flex: 0 0 auto; width: 132px; height: 132px; display: grid; place-items: center; }
+.rc-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rc-track { fill: none; stroke: var(--bd2); stroke-width: 12; }
+.rc-arc {
+  fill: none; stroke: var(--rc-c); stroke-width: 12; stroke-linecap: round;
+  transition: stroke-dashoffset .9s cubic-bezier(.22, 1, .36, 1);
+}
+.rc-pct { position: relative; font-family: var(--font-display); font-size: 32px; font-weight: 800; color: var(--t1); letter-spacing: -1px; line-height: 1; }
+.rc-pct i { font-style: normal; font-size: 16px; font-weight: 700; color: var(--t3); margin-left: 1px; letter-spacing: 0; }
+
+.rc-body { min-width: 0; flex: 1; }
+.rc-ttl { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t2); }
+.rc-cnt { display: flex; align-items: baseline; gap: 6px; margin-top: 10px; font-family: var(--font-display); }
+.rc-cnt b { font-size: 26px; font-weight: 800; color: var(--t1); letter-spacing: -.5px; line-height: 1; }
+.rc-cnt b:first-child { color: var(--rc-c); }
+.rc-cnt span { font-size: 13px; color: var(--t3); }
+.rc-hint { margin-top: 8px; font-size: 12px; line-height: 1.35; color: var(--t3); }
+
+@media (max-width: 900px) {
+  .rc-row { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-arc, .rc-click { transition: none; }
+}

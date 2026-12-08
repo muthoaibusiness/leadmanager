@@ -5,7 +5,7 @@ import { queryLeads, completeFollowUp } from '../../lib/db.js';
 import useLeadCounts from '../../hooks/useLeadCounts.js';
 import useCountUp from '../../hooks/useCountUp.js';
 import { dayBounds, fetchPending, pendingFor, fetchDone, activitySummary } from '../../lib/followups.js';
-import { FU_TYPES, typeOf, purposeText } from '../../lib/followupTypes.js';
+import { typeOf, purposeText } from '../../lib/followupTypes.js';
 import { Menu, MenuItem, MenuRadioGroup, MenuRadio } from '../ui/menu.jsx';
 import { LoadingBlock } from '../Spinner.jsx';
 
@@ -17,7 +17,6 @@ const TABS = [
 const LIST_SIZE = 30;
 const DAY = 86_400_000;
 const PERIODS = [{ days: 7, label: 'Last 7 days' }, { days: 30, label: 'Last 30 days' }];
-const TYPE_SUB = { CALL: 'Calls completed', MESSAGE: 'Messages sent', PROJECT_VISIT: 'Project visits done', OFFICE_VISIT: 'Office visits done', MEETING: 'Meetings held' };
 
 // useCountUp writes the counting number straight into the span (the same hook
 // Meta CAPI uses); until a count arrives the tile shows a dash.
@@ -166,19 +165,6 @@ export default function SmartTodo({ rail = false }) {
           )}
         </div>
         <div className="st-hint"><Mi>lightbulb</Mi>{hint}</div>
-
-        <ul className="st-types">
-          {FU_TYPES.map((t) => (
-            <li key={t.code} className="st-type">
-              <span className="st-type-ico" aria-hidden="true"><Mi>{t.icon}</Mi></span>
-              <span className="st-type-txt">
-                <span className="st-type-ttl">{t.label}</span>
-                <span className="st-type-sub">{TYPE_SUB[t.code]}</span>
-              </span>
-              <b className="st-type-n"><Num value={act ? act.byType[t.code] || 0 : null} /></b>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );
