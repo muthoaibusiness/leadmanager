@@ -44,6 +44,7 @@ const STATUS_TONE = {
   MEETING_SET: 'purple',
   SITE_VISIT_SCHEDULED: 'purple',
   SITE_VISIT_DONE: 'teal',
+  OFFER_SENT: 'purple',
   NEGOTIATING: 'warn',
   DEAL_CLOSED_WON: 'brand',
   DEAL_CLOSED_LOST: 'danger',

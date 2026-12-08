@@ -1,12 +1,12 @@
 import Mi from './Mi.jsx';
-import { FEATURE_KEYS, DATA_KEYS, FEATURE_LABELS, FEATURE_HINTS, ROLES } from '../lib/constants.js';
+import { FEATURE_KEYS, DATA_KEYS, FEATURE_LABELS, FEATURE_HINTS, ROLES, HIDDEN_VIEWS } from '../lib/constants.js';
 
 // The one feature-access checklist, used by EditAgentModal and the Access
 // Management tab. `value` is the set being edited (initialFeatures in
 // constants.js seeds it); the caller saves it through accessAdmin.setFeatures,
 // so the server applies the same rules (access-rules.js) the labels describe.
 
-const PAGES = FEATURE_KEYS.filter(k => !DATA_KEYS.includes(k));
+const PAGES = FEATURE_KEYS.filter(k => !DATA_KEYS.includes(k) && !HIDDEN_VIEWS.has(k));
 
 export default function FeatureEditor({ value, onToggle, role, disabled = false }) {
   const chip = (k) => (

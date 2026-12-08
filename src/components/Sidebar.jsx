@@ -14,7 +14,7 @@ import { useLayout } from '../lib/theme.js';
 const SECTIONS = [
   { label: null, keys: ['dashboard', 'companies', 'reports', 'agentperf', 'requests'] },
   { label: 'Sales Team', keys: ['leads', 'conversations', 'calendar', 'properties', 'booking'] },
-  { label: 'Admin', keys: ['inventory', 'team', 'accounts', 'aitrainer', 'fbleads', 'metacapi', 'publicproject'] },
+  { label: 'Admin', keys: ['customers', 'inventory', 'team', 'accounts', 'aitrainer', 'fbleads', 'metacapi', 'publicproject'] },
 ];
 
 // Collapsible groups. The header only opens/closes; each child is a page, and

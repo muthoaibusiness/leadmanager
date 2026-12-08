@@ -3,7 +3,7 @@ import Mi from './Mi.jsx';
 import { LoadingBlock } from './Spinner.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import LogCall from './LogCall.jsx';
-import { getLead, getActs, ensureLead, ensureLeadActs, hasFullActs, changeStatus, doneVisit, deleteLead, logNoAnswer, noAnswerLock, attendMeeting, userNameById, MAX_ATTEMPTS, followUpBlock, setNoLongerResponding, clearFollowupSuppression } from '../lib/db.js';
+import { getLead, getActs, ensureLead, ensureLeadActs, hasFullActs, changeStatus, doneVisit, deleteLead, logNoAnswer, noAnswerLock, attendMeeting, userNameById, MAX_ATTEMPTS, followUpBlock, clearFollowupSuppression } from '../lib/db.js';
 import { hasColumn } from '../lib/supabase.js';
 import { fmtD, fmtDT, fmtBDT, rlabel, scoreLead, scoreLabel, leadDisplayStatus, fmtDateTimeAP } from '../lib/helpers.js';
 import ActivityTimeline from './ActivityTimeline.jsx';
@@ -183,16 +183,7 @@ function Actions({ l }) {
       .then(ok => { if (live) setHas0049(ok); });
     return () => { live = false; };
   }, []);
-  const mayStop = has0049 && !block && (l.assignedTo === user.id || supervisor);
   const mayResume = has0049 && !!l.followupSuppressedAt && l.followupSuppressedReason !== 'NOT_INTERESTED_X2' && supervisor;
-  const doStop = () => {
-    toast.confirm({
-      title: 'Stop follow-ups for this lead?',
-      description: 'The lead and its status stay as they are.',
-      confirmLabel: 'Stop follow-ups',
-      onConfirm: () => { setNoLongerResponding(l.id, user); refreshDB(); toastMsg(toast, 'Follow-ups stopped. No longer responding.', 'warn'); },
-    });
-  };
   const doResume = () => {
     clearFollowupSuppression(l.id, user);
     refreshDB();
@@ -239,24 +230,27 @@ function Actions({ l }) {
   const btns = [];
 
   // The Agent works a lead end to end: first contact → Interested → Set Meeting
-  // → Attend → Site Visit → Visit Done → Forward to Team Lead.
-  if (r === ROLES.AGENT) {
+  // → Attend → Site Visit → Visit Done → Forward to Team Lead. Admin
+  // (Management) gets the same stage buttons on any lead, on top of its deal
+  // and Transfer actions below; Forward stays the Agent's (Admin transfers).
+  const admin = r === ROLES.MGMT;
+  if (r === ROLES.AGENT || admin) {
     const s = l.status;
     if (s === 'NEW') btns.push(
       <button key="contacted" className="btn btn-p btn-full" onClick={() => doStatus('CONTACTED')}>
-        <Mi>phone_callback</Mi>Connected
+        <Mi>phone_callback</Mi>Contacted
       </button>
     );
-    // Interested is kept visible at every status: from INTERESTED on (PAST_QUALIFY)
-    // it is disabled (already qualified; re-marking would rewind a later stage)
-    // rather than hidden, so the same control sits in the same place on every lead.
-    const interested = PAST_QUALIFY.includes(s);
-    btns.push(
-      <button key="interested" className="btn btn-success btn-full" onClick={() => doStatus('INTERESTED')} disabled={interested}>
+    // Funnel order is kept, and a stage button that cannot apply is hidden, not
+    // greyed out: a New lead is Contacted first, and from INTERESTED on
+    // (PAST_QUALIFY) the lead is already qualified (re-marking would rewind a
+    // later stage). So Interested shows only between Contacted and qualified.
+    if (s !== 'NEW' && !PAST_QUALIFY.includes(s)) btns.push(
+      <button key="interested" className="btn btn-success btn-full" onClick={() => doStatus('INTERESTED')}>
         <Mi>thumb_up</Mi>Interested
       </button>
     );
-    if (s === 'INTERESTED' && canSee(user, 'meeting')) btns.push(
+    if (s === 'INTERESTED' && (admin || canSee(user, 'meeting'))) btns.push(
       <button key="set-meeting" className="btn btn-teal btn-full" onClick={() => openModal('set-meeting')}>
         <Mi>event</Mi>Set Meeting
       </button>
@@ -325,7 +319,7 @@ function Actions({ l }) {
     const teamRoute = s !== 'NEGOTIATING' && s !== 'DEAL_CLOSED_WON' && s !== 'DEAL_CLOSED_LOST' && s !== 'NOT_INTERESTED' && l.assignedTo === user.id;
     const tlRoute = s === 'SITE_VISIT_DONE';
     const selfRoute = canSelfForward(user) && l.assignedTo !== user.id;
-    if (teamRoute || tlRoute || selfRoute) btns.push(
+    if (!admin && (teamRoute || tlRoute || selfRoute)) btns.push(
       <button key="fwd-agent" className="btn btn-g btn-full" onClick={() => openModal('forward-agent')}>
         <Mi>swap_horiz</Mi>Forward to Agent
       </button>
@@ -338,7 +332,7 @@ function Actions({ l }) {
   if (isNiHandler(user) && l.status === 'NOT_INTERESTED') {
     btns.push(
       <button key="ni-contacted" className="btn btn-p btn-full" onClick={() => doStatus('CONTACTED')}>
-        <Mi>phone_callback</Mi>Connected
+        <Mi>phone_callback</Mi>Contacted
       </button>,
       <button key="ni-interested" className="btn btn-success btn-full" onClick={() => doStatus('INTERESTED')}>
         <Mi>thumb_up</Mi>Interested
@@ -355,7 +349,7 @@ function Actions({ l }) {
     // A lead in the Team Lead's hands (forwarded by an Agent arrives at Meeting Set /
     // Visit Scheduled / Visit Done) — let the TL act on any deal-stage lead, not
     // only Visit Done / Negotiating, so a forwarded lead can always be closed.
-    const DEAL_STAGE = ['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'NEGOTIATING'];
+    const DEAL_STAGE = ['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'OFFER_SENT', 'NEGOTIATING'];
     const inDeal = DEAL_STAGE.includes(l.status);
     if (inDeal) btns.push(
       <button key="deal" className="btn btn-success btn-full" onClick={() => openModal('deal')}>
@@ -382,11 +376,7 @@ function Actions({ l }) {
     );
   }
 
-  if (mayStop) btns.push(
-    <button key="no-longer" className="btn btn-g btn-full" onClick={doStop}>
-      <Mi>voice_over_off</Mi>No Longer Responding
-    </button>
-  );
+  // "No Longer Responding" is switched off. A lead already stopped can still be resumed.
   if (mayResume) btns.push(
     <button key="resume-fu" className="btn btn-g btn-full" onClick={doResume}>
       <Mi>alarm_on</Mi>Resume Follow-ups

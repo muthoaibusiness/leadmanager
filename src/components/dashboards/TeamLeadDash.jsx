@@ -108,7 +108,7 @@ export default function TeamLeadDash() {
     let alive = true;
     // Only leads that carry an offer: forwarding to a Team Lead requires one
     // (fwdLead), so anything else in these statuses is not theirs to close.
-    const statuses = or(eq('status', 'NEGOTIATING'), eq('status', 'SITE_VISIT_DONE'));
+    const statuses = or(eq('status', 'NEGOTIATING'), eq('status', 'OFFER_SENT'), eq('status', 'SITE_VISIT_DONE'));
     const extra = offerCol ? [statuses, notNull('offer_sent_at')] : [statuses];
     queryLeads({ user, involved: true, extra }, { page: 0, size: 50, sort: 'updated' })
       .then(res => { if (alive && res) setClosingRows(offerCol ? res.rows : res.rows.filter(l => hasOffer(l, db))); });
@@ -123,7 +123,7 @@ export default function TeamLeadDash() {
   const lost = leads.filter(l => l.status === 'DEAL_CLOSED_LOST' && inRange(l.updatedAt));
   // Same offer gate as the query above, for the pre-0011 book fallback.
   const neg = leads.filter(l => l.status === 'NEGOTIATING' && hasOffer(l, db));
-  const toClose = leads.filter(l => l.status === 'SITE_VISIT_DONE' && hasOffer(l, db));
+  const toClose = leads.filter(l => l.status === 'OFFER_SENT' || (l.status === 'SITE_VISIT_DONE' && hasOffer(l, db)));
   const bookClosing = [...neg, ...toClose];
   // The primary work list: fetched as a bounded page when the rollup is live,
   // filtered out of the book otherwise.
@@ -154,7 +154,7 @@ export default function TeamLeadDash() {
   // Drill-down for the Pipeline Value card. Without offer_sent_at the gate is
   // not a predicate, so the sheet is handed the rows already on screen instead
   // of a query that would either 400 or list leads the panel is hiding.
-  const closingQ = { ...teamQ, extra: [or(eq('status', 'NEGOTIATING'), eq('status', 'SITE_VISIT_DONE')), notNull('offer_sent_at')] };
+  const closingQ = { ...teamQ, extra: [or(eq('status', 'NEGOTIATING'), eq('status', 'OFFER_SENT'), eq('status', 'SITE_VISIT_DONE')), notNull('offer_sent_at')] };
   const closedQ = { ...teamQ, extra: [closedStatuses], dateField: 'updated_at', start: rangeStart, end: rangeEnd };
   const newLeadsQ = { ...teamQ, start: rangeStart, end: rangeEnd };
   const visitsQ = { ...teamQ, extra: ['site_visit_done_date.not.is.null'], dateField: 'site_visit_done_date', start: rangeStart, end: rangeEnd };

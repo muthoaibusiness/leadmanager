@@ -24,6 +24,7 @@ export const VIEW_TITLES = {
   team: 'My Team',
   accounts: 'Users',
   aitrainer: 'AI Trainer',
+  customers: 'Customers',
   metacapi: 'Meta CAPI',
   requests: 'Hold Requests',
   inventory: 'Inventory',

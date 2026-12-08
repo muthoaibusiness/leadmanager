@@ -1,7 +1,4 @@
-import { useMemo } from 'react';
-import { ROLES } from '../lib/constants.js';
-import { or, eq } from '../lib/leadQuery.js';
-import useLeadCounts from '../hooks/useLeadCounts.js';
+import useSuccessRate from '../hooks/useSuccessRate.js';
 
 // Semicircle tick-mark gauge (speedometer style).
 export function TickGauge({ pct = 0, label }) {
@@ -25,52 +22,13 @@ export function TickGauge({ pct = 0, label }) {
   );
 }
 
-// The status sets successRate() measures each role against. Kept here rather
-// than imported from successRate.js because these are now query terms, not
-// Array.filter predicates — the numerator and denominator are two counts, so
-// the gauge no longer needs a single lead row in memory.
-const REACHED_TL = ['NEGOTIATING', 'DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST'];
-const inList = (col, vals) => `${col}.in.(${vals.join(',')})`;
-
-// Success rate is role-specific — each role is measured on its own objective,
-// as a share of every lead they handled.
-//   Agent          → worked the lead through to a Team Lead
-//   Team Lead      → closed the deal (won) out of the whole team's leads
-//   Management/…   → classic win rate on resolved deals
-//
-// `involved` (Agent) is the superset that keeps their credit after a hand-off;
-// TL and Management measure their own board scope.
-function specFor(user) {
-  const involved = { user, involved: true };
-  const mine = { user, involved: false };
-  if (user.role === ROLES.AGENT) {
-    return {
-      label: 'Forwarded to TL',
-      num: { ...involved, extra: [or(eq('assigned_role', ROLES.TL), inList('status', REACHED_TL))] },
-      den: involved,
-    };
-  }
-  if (user.role === ROLES.TL) {
-    return { label: 'Deals won', num: { ...mine, extra: [eq('status', 'DEAL_CLOSED_WON')] }, den: mine };
-  }
-  return {
-    label: 'Successful deals',
-    num: { ...mine, extra: [eq('status', 'DEAL_CLOSED_WON')] },
-    den: { ...mine, extra: [inList('status', ['DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST'])] },
-  };
-}
-
 // Role-aware success-rate card for dashboards — same metric as the pipeline strip.
 export default function SuccessGauge({ user }) {
-  const spec = useMemo(() => specFor(user), [user]);
-  const q = useMemo(() => ({ num: spec.num, den: spec.den }), [spec]);
-  const c = useLeadCounts(q);
-  const n = c.num, d = c.den;
-  const pct = d ? Math.round((n || 0) / d * 100) : 0;
+  const { pct, n, d, label } = useSuccessRate(user);
   return (
     <div className="sg-card">
       <div className="sg-hd">Success rate</div>
-      <TickGauge pct={pct} label={d == null ? spec.label : `${spec.label} · ${n ?? 0}/${d}`} />
+      <TickGauge pct={pct} label={d == null ? label : `${label} · ${n ?? 0}/${d}`} />
     </div>
   );
 }

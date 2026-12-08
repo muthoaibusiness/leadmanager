@@ -33,6 +33,9 @@ export const NAV_SCOPES = {
   accounts: ['MANAGEMENT'],
   relay: ['MANAGEMENT'],
   aitrainer: ['MANAGEMENT'],
+  // Customers: every unit's buyer across projects, with the sale's money. Admin
+  // only, and not grantable (not in FEATURE_KEYS; see hasFeature).
+  customers: ['MANAGEMENT'],
   // The public, shareable project page and its management/preview tab. Admin
   // only: it controls what the unauthenticated public page exposes.
   publicproject: ['MANAGEMENT'],
@@ -84,6 +87,8 @@ export function hasFeature(u, key) {
   // MANAGEMENT is the admin role: Users & Accounts can never be switched off
   // for it by a saved feature list, so an admin cannot lock itself out.
   if (key === 'accounts' && u.role === 'MANAGEMENT') return true;
+  // Customers follows the role alone: a saved feature list neither grants nor removes it.
+  if (key === 'customers') return u.role === 'MANAGEMENT';
   const af = featuresOf(u);
   if (af && DATA_KEYS.includes(key) && !af.includes(DATA_MARKER) && !af.some((k) => DATA_KEYS.includes(k))) {
     return (NAV_SCOPES[key] || []).includes(u.role);

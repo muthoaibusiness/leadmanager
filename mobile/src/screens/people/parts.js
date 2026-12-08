@@ -120,7 +120,7 @@ export function useAgentNumbers(agent, bookReady) {
     ach, tar, pct,
     calls: stats ? stats.calls : leads.reduce((s, l) => s + (l.callCount || 0), 0),
     leadCount: stats ? stats.leads : leads.length,
-    converted: stats ? stats.converted : leads.filter((l) => l.status === 'SITE_VISIT_DONE' || l.status === 'DEAL_CLOSED_WON').length,
+    converted: stats ? stats.converted : leads.filter((l) => ['SITE_VISIT_DONE', 'OFFER_SENT', 'DEAL_CLOSED_WON'].includes(l.status)).length,
   };
 }
 

@@ -14,7 +14,7 @@
 // nests them: `and=(a.eq.1,or(b.eq.2,c.eq.3))`. The whole expression is
 // percent-encoded as a single value, so commas inside quoted literals cannot be
 // mistaken for term separators.
-import { ROLES, PAST_CONTACT, isNiHandler } from './constants.js';
+import { ROLES, PAST_CONTACT, PAST_QUALIFY, REACHED_MEETING, isNiHandler } from './constants.js';
 
 // Statuses that take a lead out of the working pipeline. Mirrors the CLOSED
 // list the dashboards use.
@@ -99,14 +99,19 @@ export const selfInvolved = (id) => or(`assigned_to.eq.${lit(id)}`, holdsPrev(id
 export const KPI = {
   all: () => null,
   connected: () => or(inSet('status', PAST_CONTACT), 'talked.is.true'),
-  interested: () => 'status.eq.INTERESTED',
+  // Funnel counts: every lead that REACHED the stage, not just those sitting at
+  // it now, so a lead moving on to a meeting still counts as interested.
+  interested: () => inSet('status', PAST_QUALIFY),
   notInterested: () => 'status.eq.NOT_INTERESTED',
   // Untouched = born new and never worked. The activity-based test ("no entry
   // other than the auto CREATED one") is equivalent to all four touch counters
   // being zero, since every touch bumps one of them.
   untouched: () => and('status.eq.NEW', 'call_count.eq.0', 'sms_count.eq.0', 'whatsapp_count.eq.0', 'visit_count.eq.0'),
   followPending: () => and('next_followup.not.is.null', `status.not.in.(${CLOSED_STATUSES.join(',')})`),
-  meetingsSet: (userId) => `meeting_set_by.eq.${lit(userId)}`,
+  // Leads that reached the meeting stage: meeting set (by anyone, on a lead in
+  // the caller's scope), or at a meeting stage or later. A Meeting Agent sets
+  // none itself; it receives them, so this is not limited to meeting_set_by.
+  meetingsSet: (userId) => or(`meeting_set_by.eq.${lit(userId)}`, inSet('status', REACHED_MEETING), 'meeting_set_date.not.is.null'),
   sourced: (userId) => sourcedBy(userId),
   active: () => `status.not.in.(${CLOSED_STATUSES.join(',')})`,
   // Smart To-Do buckets, at every status (a follow-up can be set on any lead).

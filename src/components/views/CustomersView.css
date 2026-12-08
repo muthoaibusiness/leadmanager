@@ -1,0 +1,71 @@
+/* Customers page (CustomersView.jsx). App tokens only, so every design and layout applies. */
+.cu { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+.cu-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cu-search { position: relative; flex: 1 1 260px; min-width: 0; }
+.cu-search .mi { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--t3); font-size: 19px; pointer-events: none; }
+.cu-search .finp { padding-left: 40px; width: 100%; }
+.cu-sel { flex: 0 1 220px; width: auto; }
+.cu-bar .btn { flex: none; }
+
+.cu-k { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cu-k div { display: grid; gap: 4px; padding: 12px 14px; background: var(--surf); border: 1px solid var(--bd); border-radius: var(--rad-12, 12px); min-width: 0; }
+.cu-k span { font-size: 12px; color: var(--t3); }
+.cu-k b { font-size: 20px; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cu-scroll { overflow-x: auto; background: var(--surf); border: 1px solid var(--bd); border-radius: var(--rad-12, 12px); }
+.cu-t { width: 100%; border-collapse: collapse; font-size: 13.5px; color: var(--t1); }
+.cu-t th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--t3); font-weight: 600; padding: 0 10px; height: 38px; border-bottom: 1px solid var(--bd2); white-space: nowrap; }
+.cu-t th button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
+.cu-t th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--rad-4, 4px); }
+.cu-t th .mi { font-size: 14px; opacity: .55; }
+.cu-t th[aria-sort] { color: var(--t1); }
+.cu-t th[aria-sort] .mi { opacity: 1; color: var(--accent); }
+.cu-t th.r, .cu-t td.r { text-align: right; }
+.cu-t th.r button { flex-direction: row-reverse; }
+.cu-t td { padding: 8px 10px; border-top: 1px solid var(--bd); white-space: nowrap; vertical-align: middle; }
+.cu-t tbody tr:hover td { background: var(--surf2); }
+.cu-t .mono { font-variant-numeric: tabular-nums; font-size: 13px; }
+.cu-name { font-weight: 600; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.cu-mu { color: var(--t3); }
+.cu-st { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: var(--rad-pill, 999px); border: 1px solid var(--bd2); color: var(--t2); }
+.cu-st.st-sold { color: var(--accent); border-color: currentColor; }
+.cu-ed { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: var(--rad-8, 8px); color: var(--t2); }
+.cu-ed:hover, .cu-ed:focus-visible { background: var(--surf2); color: var(--t1); }
+.cu-ed .mi { font-size: 18px; }
+.cu-none { color: var(--t3); padding: 24px 4px; margin: 0; }
+
+/* Pager (booking/Pager.jsx) outside Booking's own palette */
+.cu .pov-pg { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13px; color: var(--t3); }
+.cu .pov-pg button { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: var(--rad-8, 8px); border: 1px solid var(--bd); color: var(--t1); }
+.cu .pov-pg button:disabled { opacity: .4; cursor: default; }
+
+/* The form: wide on a computer (the base .modal stops at 460px), sections in a
+   card each, four fields a row; one column on a phone. */
+.modal.cu-modal { width: min(1040px, calc(100vw - 32px)); max-width: min(1040px, calc(100vw - 32px)); max-height: 92vh; }
+.cu-form { display: grid; gap: 14px; overflow-y: auto; }
+.cu-form .fl { margin: 0; min-width: 0; }
+.cu-form .finp { width: 100%; }
+.cu-sec { margin: 0; padding: 12px 14px 14px; border: 1px solid var(--bd); border-radius: var(--rad-12, 12px); background: var(--surf2); display: grid; gap: 12px; min-width: 0; }
+.cu-sec legend { padding: 0 6px; margin-left: -6px; font-weight: 600; color: var(--t1); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cu-sec legend .mi { font-size: 18px; color: var(--accent); }
+.cu-sec legend small { font-weight: 400; color: var(--t3); font-size: 12px; }
+.cu-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cu-w2 { grid-column: span 2; }
+.cu-g4.cu-unit { grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); }
+.cu-grp { display: grid; gap: 6px; }
+.cu-grp + .cu-grp { padding-top: 10px; border-top: 1px dashed var(--bd); }
+.cu-grp-t { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--t3); font-weight: 600; }
+.cu-key label { color: var(--accent); font-weight: 600; }
+.cu-err { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--red); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .cu-g4, .cu-g4.cu-unit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .cu-k { grid-template-columns: 1fr 1fr; }
+  .cu-k div:last-child { grid-column: 1 / -1; }
+  .cu-sel { flex: 1 1 140px; }
+  .cu-g4, .cu-g4.cu-unit { grid-template-columns: 1fr; }
+  .cu-w2 { grid-column: auto; }
+}

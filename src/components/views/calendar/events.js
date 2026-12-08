@@ -31,7 +31,7 @@ export const eventColor = (e) => (e.kind === 'visit' ? '#2DD4BF' : e.off ? 'var(
 export function statusOf(e) {
   const l = e.lead;
   if (['DEAL_CLOSED_LOST', 'NOT_INTERESTED'].includes(l.status)) return { label: 'cancelled', tone: 'bad' };
-  if (e.kind === 'visit' && l.status === 'SITE_VISIT_DONE') return { label: 'confirmed', tone: 'ok' };
+  if (e.kind === 'visit' && ['SITE_VISIT_DONE', 'OFFER_SENT'].includes(l.status)) return { label: 'confirmed', tone: 'ok' };
   if (e.kind === 'meeting' && l.meetingAttended) return { label: 'confirmed', tone: 'ok' };
   return { label: 'pending', tone: 'warn' };
 }
@@ -56,7 +56,7 @@ export function buildEvents(user) {
   const events = [];
   getLeads(user, { involved: true }).forEach(l => {
     if (l.meetingAt) events.push({ id: l.id + '-m', lead: l, at: l.meetingAt, kind: 'meeting', off: l.meetingType === 'OFFLINE' });
-    if (l.meetingDate && ['SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE'].includes(l.status)) {
+    if (l.meetingDate && ['SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'OFFER_SENT'].includes(l.status)) {
       events.push({ id: l.id + '-v', lead: l, at: l.meetingDate, kind: 'visit' });
     }
   });

@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext.jsx';
 import { setUnitStatus } from '../../lib/projects.js';
 import { createHoldRequest } from '../../lib/db.js';
 import { canCustomers } from '../../lib/constants.js';
+import UserHover from '../UserHover.jsx';
 
 // Quick customer-price steps below the list price.
 const STEPS = [0, 2, 5, 10];
@@ -20,11 +21,17 @@ export default function BookPanel({ project, shop, client, onDone }) {
   if (shop.status !== 'available') {
     const sold = shop.status === 'sold';
     const day = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+    const sale = sold ? shop.sale : null;
+    // A sold unit shows who bought it, who sold it and its total value. Its dates
+    // and payments (the sales sheet row: received, dues, installments) are stored,
+    // not shown. The total is hidden without price access (no `sale`).
+    const tk = (n) => (Number(n) ? `BDT ${Number(n).toLocaleString('en-US')}` : '');
     const rows = [
       ['Customer', shop.clientName],
       ['Contact', shop.clientPhone],
-      [sold ? 'Booked' : 'Held since', day(shop.bookingDate)],
-      ['Paid', day(shop.paymentDate)],
+      ['Held since', !sold ? day(shop.bookingDate) : ''],
+      ['Sold by', sale?.soldBy ? <UserHover id={sale.soldById} name={sale.soldBy} role="Salesperson" /> : ''],
+      ['Total value', sale ? tk(sale.totalValue) : ''],
       ['Held by', !sold ? shop.heldByName : ''],
       ['Hold until', !sold ? day(shop.holdUntil) : ''],
     ].filter(([, v]) => v);
@@ -39,7 +46,7 @@ export default function BookPanel({ project, shop, client, onDone }) {
         </div>
         {rows.length > 0 && (
           <dl className="bk-cust">
-            {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={k === 'Contact' ? 'mono' : ''}>{v}</dd></div>)}
+            {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={k === 'Contact' || k === 'Total value' ? 'mono' : ''}>{v}</dd></div>)}
           </dl>
         )}
       </div>

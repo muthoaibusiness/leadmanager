@@ -13,6 +13,10 @@
 //           sheet?: the unit's row from an imported inventory sheet, kept as-is:
 //           { floor, category, areaRange, area, ownership, bottomRate, value,
 //             utilityRate, utility, commonFund, total, package, status }
+//           A sold unit's sales sheet row adds the buyer and the money:
+//           { name, phone, phone2?, bookingDate, paymentDate, rate, price,
+//             utility, totalValue, received, dues, paidPct, dpDues, dpCurrent,
+//             prevInst, curInst, totalDue, soldBy }
 //   AddOn   { id, name, amount, icon }
 //   Media   { name?, label?, url }
 //   FloorPlan { id, name, order, image: { url, width, height, mime, fileName,

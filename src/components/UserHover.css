@@ -1,0 +1,14 @@
+/* UserHover: a small photo (when there is one) right before the name, on one
+   line, in a slightly smaller type; a name too long for the row ends in … (the full name is the
+   tooltip and the hover card). The Leads table's agent cell hides its name
+   (.lt-agent-n); this one does not. It is a <span>, so list rules written for
+   row <div>s (.bk-cust div) leave it alone. */
+.lt-agent.uh { display: inline-flex; justify-content: flex-end; align-items: center; gap: 6px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.uh .lt-av-ag { width: 22px; height: 22px; border-width: 1px; }
+.uh-n { min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* In a label/value list (the sold unit's details): the label stays on one line
+   and the value takes the rest of the row, right-aligned. */
+.bk-cust div:has(> dd .uh-n), .fpk div:has(> dd .uh-n) { min-width: 0; align-items: center; }
+.bk-cust dt:has(+ dd .uh-n), .fpk dt:has(+ dd .uh-n) { white-space: nowrap; flex: none; }
+.bk-cust dd:has(.uh-n), .fpk dd:has(.uh-n) { flex: 1; min-width: 0; display: flex; justify-content: flex-end; }
