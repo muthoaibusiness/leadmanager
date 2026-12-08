@@ -106,7 +106,7 @@ export default function HomeScreen({ navigation }) {
     if (role === ROLES.AGENT) {
       return [
         { key: 'leads', label: 'My leads', icon: 'groups', opts: { user, involved: true }, preset: {} },
-        kpi('connected', 'Connected', 'connected', 'teal', 'phone-callback'),
+        kpi('connected', 'Contacted', 'connected', 'teal', 'phone-callback'),
         kpi('interested', 'Interested', 'interested', 'brand', 'thumb-up'),
         // Workload cards cover only the leads this agent holds now.
         kpi('untouched', 'Never called', 'untouched', 'info', 'fiber-new', { involved: false }),
@@ -118,7 +118,7 @@ export default function HomeScreen({ navigation }) {
     return [
       { key: 'all', label: 'All leads', icon: 'groups', opts: { user, involved: true }, preset: {} },
       kpi('active', 'Active', 'active', 'info', 'bolt'),
-      kpi('connected', 'Connected', 'connected', 'teal', 'phone-callback'),
+      kpi('connected', 'Contacted', 'connected', 'teal', 'phone-callback'),
       kpi('interested', 'Interested', 'interested', 'brand', 'thumb-up'),
       byStatus('meeting', 'Meeting set', 'MEETING_SET', 'purple', 'event'),
       byStatus('visit', 'Visit done', 'SITE_VISIT_DONE', 'teal', 'location-on'),

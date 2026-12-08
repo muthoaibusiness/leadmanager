@@ -86,8 +86,8 @@ export function buildAgentPerf(db, { periodDays = 30, start = null, end = null, 
       if (!reachedMeeting && !didVisitAct) return;
       const s = stat[u.id];
       s.mReceived++;
-      if (l.status === 'SITE_VISIT_SCHEDULED' || l.status === 'SITE_VISIT_DONE' || la.some(a => a.userId === u.id && a.type === 'VISIT_SCHED')) s.visitsSched++;
-      if (l.siteVisitDoneBy === u.id || l.status === 'SITE_VISIT_DONE' || la.some(a => a.userId === u.id && a.type === 'VISIT_DONE')) s.visitsDone++;
+      if (['SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'OFFER_SENT'].includes(l.status) || la.some(a => a.userId === u.id && a.type === 'VISIT_SCHED')) s.visitsSched++;
+      if (l.siteVisitDoneBy === u.id || ['SITE_VISIT_DONE', 'OFFER_SENT'].includes(l.status) || la.some(a => a.userId === u.id && a.type === 'VISIT_DONE')) s.visitsDone++;
       if (l.assignedRole === ROLES.TL && (l.previousAssignees || []).includes(u.id)) s.sentTL++;
     });
 

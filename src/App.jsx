@@ -66,6 +66,7 @@ const PAGES = {
   BookingsView: () => import('./components/views/BookingsView.jsx'),
   PipelineView: () => import('./components/views/PipelineView.jsx'),
   ClientsView: () => import('./components/views/ClientsView.jsx'),
+  CustomersView: () => import('./components/views/CustomersView.jsx'),
   ReportsView: () => import('./components/views/ReportsView.jsx'),
   AnalyticsView: () => import('./components/views/AnalyticsView.jsx'),
   PerfReportsView: () => import('./components/views/PerfReportsView.jsx'),
@@ -108,7 +109,7 @@ const OVERLAYS = {
 
 const lazyAll = (loaders) => Object.fromEntries(Object.entries(loaders).map(([k, f]) => [k, lazyChunk(f)]));
 
-const { AgentDash, TeamLeadDash, ManagementDash, MasterDash, LeadsView, CalendarView, TeamView, AccountsView, AiTrainerView, MetaCapiView, RequestsView, ProfileView, PropertiesView, AvailableUnitsView, BookingsView, PipelineView, ClientsView, ReportsView, AnalyticsView, PerfReportsView, FbLeadsView, InventoryView, ConversationsView, PublicProjectAdmin, ShopBookingView } = lazyAll(PAGES);
+const { AgentDash, TeamLeadDash, ManagementDash, MasterDash, LeadsView, CalendarView, TeamView, AccountsView, AiTrainerView, MetaCapiView, RequestsView, ProfileView, PropertiesView, AvailableUnitsView, BookingsView, PipelineView, ClientsView, CustomersView, ReportsView, AnalyticsView, PerfReportsView, FbLeadsView, InventoryView, ConversationsView, PublicProjectAdmin, ShopBookingView } = lazyAll(PAGES);
 const OVERLAY_COMPONENTS = Object.entries(lazyAll(OVERLAYS));
 const LandingPage = lazyChunk(() => import('./components/LandingPage.jsx'));
 const PublicProjectView = lazyChunk(() => import('./components/project/PublicProjectView.jsx'));
@@ -340,6 +341,7 @@ function PageHero() {
     calendar: { sub: 'Your scheduled meetings' },
     pipeline: { sub: 'Drag deals across stages' },
     clients: { sub: '360° customer view' },
+    customers: { sub: 'Every unit buyer, by project' },
     properties: { sub: `${props.length} project${props.length === 1 ? '' : 's'} · ${propAvail} unit${propAvail === 1 ? '' : 's'} available` },
     reports: { sub: 'Live sales analytics' },
     agentperf: { sub: 'Agent scorecards, project leaderboard, Facebook & Meta' },
@@ -439,6 +441,7 @@ function PageBody() {
   if (view === 'calendar') return <CalendarView />;
   if (view === 'pipeline') return <PipelineView />;
   if (view === 'clients') return <ClientsView />;
+  if (view === 'customers') return <CustomersView />;
   if (view === 'properties') return projTab === 'units' ? <AvailableUnitsView /> : <PropertiesView />;
   if (view === 'booking') return <ShopBookingView />;
   if (view === 'bookings') return <BookingsView />;

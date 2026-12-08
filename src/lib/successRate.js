@@ -5,7 +5,7 @@ import { ROLES } from './constants.js';
 //   Agent          → worked the lead through to a Team Lead
 //   Team Lead      → closed the deal (won) out of the whole team's leads
 //   Management/…   → classic win rate on resolved deals
-const REACHED_TL = ['NEGOTIATING', 'DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST'];
+const REACHED_TL = ['OFFER_SENT', 'NEGOTIATING', 'DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST'];
 
 // `mine` = role-scoped board leads, `involved` = every lead the user ever touched
 // (assigned or forwarded on) — needed so an agent keeps credit after handing a lead off.

@@ -535,7 +535,8 @@ function boxShape(b) {
 // → { aspect, shops: [shop], counts: { available, hold, sold, total } }
 // aspect = the frame's width / height, so the CSS plan keeps the drawing's shape.
 // shop = { code, status, look, size, price, rate, type, category, ownership,
-//          x, y, w, h }  (x/y/w/h: 0–1 of the frame)
+//          sale, x, y, w, h }  (x/y/w/h: 0–1 of the frame; sale: a sold unit's
+//          sales sheet row or null)
 // A box whose unit no longer exists is skipped.
 export function textFloor(project, plan) {
   const img = plan?.image || {};
@@ -561,6 +562,9 @@ export function textFloor(project, plan) {
       beds: variant.beds > 0 ? variant.beds : 0, baths: variant.baths > 0 ? variant.baths : 0,
       category: unit.sheet?.category || '',
       ownership: unit.sheet?.ownership || '',
+      // a sold unit's sales sheet row: salesperson and payments (projects.js, `sheet`);
+      // maskProject drops `sheet` for an account without customer or price access
+      sale: unit.status === 'sold' && unit.sheet && (unit.sheet.soldBy || unit.sheet.totalValue) ? unit.sheet : null,
       x: (b.x - v.x) / v.w, y: (b.y - v.y) / v.h, w: b.w / v.w, h: b.h / v.h,
       shape: boxShape(b), // optional outline, [x, y] fractions of the box (an apartment is not a rectangle)
     });

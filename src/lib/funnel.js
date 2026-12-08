@@ -24,7 +24,7 @@ const talkedTo = (acts) => (acts || []).some(a => a.type === 'CALL' && (a.durati
 export function leadStage(l, acts) {
   if (!l) return STAGE.LEAD;
   if (l.status === 'DEAL_CLOSED_WON') return STAGE.WON;
-  if (l.status === 'SITE_VISIT_DONE' || l.siteVisitDoneDate) return STAGE.VISIT;
+  if (['SITE_VISIT_DONE', 'OFFER_SENT'].includes(l.status) || l.siteVisitDoneDate) return STAGE.VISIT;
   if (REACHED_MEETING.includes(l.status) || l.meetingSetDate) return STAGE.MEETING;
   // talkedTo recovers the one hole in PAST_CONTACT: it excludes NOT_INTERESTED,
   // so a lead we genuinely spoke to and then disqualified would not count as
@@ -36,14 +36,14 @@ export function leadStage(l, acts) {
 // Canonical ladder. Colours match TeamLeadDash's existing funnel palette.
 export const FUNNEL_STAGES = [
   { key: 'lead', stage: STAGE.LEAD, label: 'Leads', color: '#FFFFFF' },
-  { key: 'connected', stage: STAGE.CONNECTED, label: 'Connected', color: '#D4D4D8' },
+  { key: 'connected', stage: STAGE.CONNECTED, label: 'Contacted', color: '#D4D4D8' },
   { key: 'meetingSet', stage: STAGE.MEETING, label: 'Meeting Set', color: '#F0A92B' },
   { key: 'siteVisit', stage: STAGE.VISIT, label: 'Site Visit', color: '#2DD4BF' },
   { key: 'won', stage: STAGE.WON, label: 'Won', color: '#34D399' },
 ];
 
 export const TREND_SERIES = {
-  connected: { key: 'connected', label: 'Connected', color: '#D4D4D8' },
+  connected: { key: 'connected', label: 'Contacted', color: '#D4D4D8' },
   meetingSet: { key: 'meetingSet', label: 'Meeting Set', color: '#F0A92B' },
   siteVisit: { key: 'siteVisit', label: 'Site Visit', color: '#2DD4BF' },
 };

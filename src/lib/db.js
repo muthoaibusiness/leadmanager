@@ -836,7 +836,7 @@ const DEFAULT_PIPELINES = [{
 
 function statusToStageId(status) {
   if (status === 'DEAL_CLOSED_WON') return 'won';
-  if (['INTERESTED', 'NEGOTIATING'].includes(status)) return 'negotiation';
+  if (['INTERESTED', 'OFFER_SENT', 'NEGOTIATING'].includes(status)) return 'negotiation';
   if (['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE'].includes(status)) return 'visit';
   return 'inquiry'; // NEW / CONTACTED
 }
@@ -1840,9 +1840,12 @@ export function fwdLead(leadId, toUser, currentUser, offerData) {
   updLead(leadId, {
     assignedTo: toUser.id, assignedToName: toUser.name, assignedRole: toUser.role,
     previousAssignees: [...l.previousAssignees, currentUser.id],
-    // Stamped on the row so the pipeline can filter and sum server-side.
-    ...(isClosingHandoff ? { offerSentAt: now_(), offerValue: offerData.pipelineValue || 0 } : {}),
+    // Stamped on the row so the pipeline can filter and sum server-side. The
+    // hand-off is a stage of its own: the lead moves to Offer Sent.
+    ...(isClosingHandoff ? { status: 'OFFER_SENT', noAnswerCount: 0, noAnswerLockUntil: null, offerSentAt: now_(), offerValue: offerData.pipelineValue || 0 } : {}),
   });
+  // A status change is always logged (see CLAUDE.md, Lead status changes).
+  if (isClosingHandoff) addAct(leadId, { type: 'STATUS_CHANGE', description: 'Status → ' + STATUS_LABELS.OFFER_SENT, userId: currentUser.id, userName: currentUser.name, durationSeconds: 0 });
   addAct(leadId, { type: 'FORWARDED', description: 'Forwarded to ' + toUser.name + ' (' + rlabel(toUser.role) + ')', userId: currentUser.id, userName: currentUser.name, durationSeconds: 0 });
   if (isClosingHandoff) {
     addAct(leadId, { type: 'OFFER', description: JSON.stringify({ ourOffer: offerData.ourOffer || 0, clientOffer: offerData.clientOffer || 0, totalSft: offerData.totalSft || 0, pipelineValue: offerData.pipelineValue || 0, notes: offerData.notes || '' }), userId: currentUser.id, userName: currentUser.name, durationSeconds: 0 });
@@ -2561,7 +2564,7 @@ export function mapCSVToLead(row, user) {
   };
   const srcMap = { meta: 'META_ADS', metaads: 'META_ADS', facebook: 'META_ADS', fb: 'META_ADS', whatsapp: 'WHATSAPP_ADS', whatsappads: 'WHATSAPP_ADS', linkedin: 'LINKEDIN', website: 'WEBSITE', web: 'WEBSITE', hotline: 'HOTLINE', phone: 'HOTLINE', personal: 'PERSONAL', referral: 'PERSONAL' };
   const src = srcMap[(col(['Lead Source','Source','LeadSource','Channel','Platform'])).toLowerCase().trim().replace(/[\s_-]/g, '')] || 'META_ADS';
-  const stageMap = { contacted: 'CONTACTED', 'not fit': 'NOT_INTERESTED', 'not received': 'CONTACTED', qualified: 'INTERESTED', interested: 'INTERESTED', new: 'NEW', 'not interested': 'NOT_INTERESTED', negotiating: 'NEGOTIATING', won: 'DEAL_CLOSED_WON', lost: 'DEAL_CLOSED_LOST' };
+  const stageMap = { contacted: 'CONTACTED', 'not fit': 'NOT_INTERESTED', 'not received': 'CONTACTED', qualified: 'INTERESTED', interested: 'INTERESTED', new: 'NEW', 'not interested': 'NOT_INTERESTED', 'offer sent': 'OFFER_SENT', negotiating: 'NEGOTIATING', won: 'DEAL_CLOSED_WON', lost: 'DEAL_CLOSED_LOST' };
   const status = stageMap[(col(['Stage','Status','Lead Stage','Lead Status'])).toLowerCase().trim()] || 'NEW';
   const name = col(['Full Name','Customer Name','Client Name','Lead Name','Contact Name','Name']).trim();
   const rawPhone = col(['Phone Number','Mobile Number','Contact Number','WhatsApp Number','Phone No','Mobile No','Cell Number','Phone','Mobile','Cell','Contact','WhatsApp','Msisdn']).toString().trim();

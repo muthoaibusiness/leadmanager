@@ -9,10 +9,10 @@ import SuccessGauge from '../SuccessGauge.jsx';
 import ConversionPanel from './ConversionPanel.jsx';
 import SmartTodo from './SmartTodo.jsx';
 import Mi from '../Mi.jsx';
-import Spinner, { LoadingBlock } from '../Spinner.jsx';
-import { scoreLead, scoreLabel, periodLabel, leadDisplayStatus } from '../../lib/helpers.js';
-import { SRC_LABELS, PAST_CONTACT, ROLES } from '../../lib/constants.js';
-import { or, and, eq, is, lt, KPI, forwardedToRole } from '../../lib/leadQuery.js';
+import { LoadingBlock } from '../Spinner.jsx';
+import { scoreLead, periodLabel, leadDisplayStatus } from '../../lib/helpers.js';
+import { PAST_CONTACT, ROLES } from '../../lib/constants.js';
+import { or, and, eq, lt, KPI, forwardedToRole } from '../../lib/leadQuery.js';
 import { panelConfigFor } from '../../lib/funnel.js';
 import useActWindow from '../../hooks/useActWindow.js';
 import useLeadCounts from '../../hooks/useLeadCounts.js';
@@ -41,7 +41,7 @@ function queueReason(lead, touched, todayStart, todayEnd) {
 // Agent and Meeting Agent dashboards).
 export default function AgentDash() {
   useActWindow(); // pull the recent-activity window; activities are not in the boot load
-  const { user, dbVersion, setPanLead, setChatTarget, chatOk, nav, dateRange } = useApp();
+  const { user, dbVersion, setPanLead, nav, dateRange } = useApp();
   const [detail, setDetail] = useState(null);
   const phone = useIsPhone();
   void dbVersion; // re-render when DB changes
@@ -59,15 +59,10 @@ export default function AgentDash() {
       leads: base,
       connected: { ...base, kpi: 'connected' },
       interested: { ...base, kpi: 'interested' },
-      notInterested: { ...base, kpi: 'notInterested' },
-      // Workload cards are pipeline-wide (not date-scoped: an untouched lead
-      // from last month is still untouched today) and cover only the leads this
-      // agent HOLDS — involved:false. A lead they forwarded on is somebody
-      // else's follow-up now, and counting it here would inflate their queue.
-      untouched: { user, involved: false, kpi: 'untouched' },
-      followPending: { user, involved: false, kpi: 'followPending' },
-      // Meetings this agent set, dated by when they set them.
-      meetings: { user, involved: true, kpi: 'meetingsSet', kpiArg: user.id, dateField: 'meeting_set_date', start: win?.start, end: win?.end },
+      // Leads that reached a meeting. Same leads and date rule as the cards
+      // above (created in the period), so Leads → Contacted → Interested →
+      // Meetings Set reads as one funnel that only narrows.
+      meetings: { ...base, kpi: 'meetingsSet', kpiArg: user.id },
       // Conversion = contacted ÷ sourced, the same metric the Team Lead sees in
       // Agent Performance. Two counts over the same population.
       sourced: { ...base, kpi: 'sourced', kpiArg: user.id },
@@ -75,19 +70,28 @@ export default function AgentDash() {
     };
   }, [user, win?.start, win?.end]);
 
-  // ── Meeting → visit pipeline: leads this agent HOLDS at each later rung ──
-  // "Offer Sent" is by definition a lead they no longer hold, so it needs the
-  // involved superset. meeting_attended is null on rows written before the
-  // column existed, and null is not false to Postgres — hence the or().
+  // ── Visit → customer funnel over this agent's leads (held or handed on) ──
+  // Each step counts leads that EVER reached it, not leads sitting at it now:
+  // a lead past Visit Scheduled still counts there, so the steps only narrow
+  // (Kamrul: 13 → 11 → 4 → 2; counted by current status it read 2 → 7 → 4 → 2).
+  // Evidence that survives a later status change: meeting_date is written only
+  // by schedVisit, site_visit_done_date only by doneVisit, and an offer is the
+  // hand-off to a Team Lead (only possible after the visit), so each later
+  // step's test is part of the earlier one's.
   const pipeQ = useMemo(() => {
     const mine = { user, involved: false };
+    const reached = (t) => ({ user, involved: true, extra: [t] });
+    const inStatus = (list) => `status.in.(${list.join(',')})`;
+    const offer = or(forwardedToRole(user.id, ROLES.TL), inStatus(['OFFER_SENT', 'NEGOTIATING', 'DEAL_CLOSED_WON']));
+    const done = or(inStatus(['SITE_VISIT_DONE']), 'site_visit_done_date.not.is.null', offer);
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     return {
-      set: { ...mine, extra: [eq('status', 'MEETING_SET'), or(is('meeting_attended', 'false'), is('meeting_attended', 'null'))] },
-      att: { ...mine, extra: [eq('status', 'MEETING_SET'), is('meeting_attended', 'true')] },
-      sched: { ...mine, extra: [eq('status', 'SITE_VISIT_SCHEDULED')] },
-      done: { ...mine, extra: [eq('status', 'SITE_VISIT_DONE')] },
-      tl: { user, involved: true, extra: [forwardedToRole(user.id, ROLES.TL)] },
+      sched: reached(or(inStatus(['SITE_VISIT_SCHEDULED']), 'meeting_date.not.is.null', done)),
+      done: reached(done),
+      tl: reached(offer),
+      // Customer: won deals among these leads, so 4 offers sent with 2 closed
+      // won reads Offer Sent 4, Customer 2.
+      won: reached(eq('status', 'DEAL_CLOSED_WON')),
       overdue: { ...mine, extra: [eq('status', 'SITE_VISIT_SCHEDULED'), lt('meeting_date', todayStart.toISOString())] },
     };
   }, [user]);
@@ -109,7 +113,6 @@ export default function AgentDash() {
   // follow-up table beneath it; anything past it is one click away in Leads.
   const QUEUE_FETCH = 120;
   const [queueRows, setQueueRows] = useState(null);
-  const [oldestUntouched, setOldestUntouched] = useState(null);
   useEffect(() => {
     let alive = true;
     const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
@@ -118,10 +121,6 @@ export default function AgentDash() {
       { user, involved: false, extra: [KPI.active(), or(and('next_followup.not.is.null', due), KPI.untouched())] },
       { page: 0, size: QUEUE_FETCH, sort: 'oldest' },
     ).then(res => { if (alive && res) setQueueRows(res.rows); });
-    // The "oldest untouched" sub-label is one row, so it costs one row's worth
-    // of request rather than a scan over everything.
-    queryLeads({ user, involved: false, kpi: 'untouched' }, { page: 0, size: 1, sort: 'oldest' })
-      .then(res => { if (alive && res) setOldestUntouched(res.rows[0] || null); });
     return () => { alive = false; };
   }, [user, dbVersion]);
   const bookReady = queueRows !== null;
@@ -159,8 +158,6 @@ export default function AgentDash() {
       .filter(l => l.nextFollowup && new Date(l.nextFollowup) <= todayEnd)
       .sort((a, b) => new Date(a.nextFollowup) - new Date(b.nextFollowup));
 
-    // Oldest never-called lead - one row, fetched above.
-    const oldestUntouchedAt = oldestUntouched ? new Date(oldestUntouched.createdAt) : null;
 
     // Site visits: today's, and what is coming up after today.
     const sched = visitRows || [];
@@ -171,17 +168,20 @@ export default function AgentDash() {
       .filter(l => l.meetingDate && new Date(l.meetingDate) > todayEnd)
       .sort((a, b) => new Date(a.meetingDate) - new Date(b.meetingDate));
 
-    return { now, todayStart, queue, oldestUntouchedAt, active, followToday, todayVisits, upcoming };
-  }, [queueRows, oldestUntouched, visitRows, db, dbVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- db mutates in place; dbVersion is the change signal
+    return { now, todayStart, queue, active, followToday, todayVisits, upcoming };
+  }, [queueRows, visitRows, db, dbVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- db mutates in place; dbVersion is the change signal
 
-  // Meeting Set → Attended → Visit Scheduled → Visit Done → Offer Sent
+  // Visit Scheduled → Visit Done → Offer Sent → Customer. Meetings set have
+  // their own card (Meetings Set), so the pipeline starts at the visit.
+  // `tone` tints a non-zero value the same way as the cards above.
   const STAGES = [
-    { key: 'set', label: 'Meeting Set', color: 'var(--orange)' },
-    { key: 'att', label: 'Meeting Attended', color: 'var(--accent)' },
     { key: 'sched', label: 'Visit Scheduled' },
-    { key: 'done', label: 'Visit Done', color: '#2DD4BF' },
-    { key: 'tl', label: 'Offer Sent', color: 'var(--accent)' },
+    { key: 'done', label: 'Visit Done', tone: 'accent' },
+    { key: 'tl', label: 'Offer Sent', tone: 'accent' },
+    { key: 'won', label: 'Customer', tone: 'good' },
   ];
+  const stageVal = (k) => (pipe[k] == null ? '—' : pipe[k]);
+  const openStage = (s) => setDetail({ title: s.label, query: pipeQ[s.key], total: pipe[s.key] });
 
   const QUEUE_CAP = 8;
   const shown = view.queue.slice(0, QUEUE_CAP);
@@ -195,18 +195,11 @@ export default function AgentDash() {
     view.todayVisits.length > 0 ? `${view.todayVisits.length} ${view.todayVisits.length === 1 ? 'visit' : 'visits'} today` : '',
   ].filter(Boolean).join(' · ');
 
-  // Meeting → visit pipeline
+  // Visit → customer: plain cards, the same as the funnel row above.
   const pipelineBlock = (
-      <div className="mpipe">
-        {STAGES.map((s, i) => (
-          <button key={s.key} className="mpipe-seg" onClick={() => setDetail({ title: s.label, query: pipeQ[s.key], total: pipe[s.key] })}>
-            <span className="mpipe-step">Step {i + 1}</span>
-            <span className="mpipe-num" style={pipe[s.key] && s.color ? { color: s.color } : undefined}>
-              {pipe[s.key] == null ? <Spinner size={16} /> : pipe[s.key]}
-            </span>
-            <span className="mpipe-lbl">{s.label}</span>
-            <span className="mpipe-bar" style={{ background: s.color || 'var(--t3)' }} />
-          </button>
+      <div className="grid-4">
+        {STAGES.map(s => (
+          <StatCard key={s.key} val={stageVal(s.key)} label={s.label} tone={pipe[s.key] ? s.tone || '' : ''} onClick={() => openStage(s)} />
         ))}
       </div>
   );
@@ -295,7 +288,6 @@ export default function AgentDash() {
         {sub && <span className="mh-tile-sub">{sub}</span>}
       </button>
     );
-    const miniTone = { connected: counts.connected ? 'accent' : '', interested: counts.interested ? 'good' : '', meetings: counts.meetings ? 'good' : '' };
     return (
       <div className="mh">
         <DashGreeting user={user} sub={greetSub} />
@@ -317,55 +309,25 @@ export default function AgentDash() {
               </button>
             )}
           </div>
-          <div className="mh-mini">
-            {[['connected', 'Connected', 'Connected'], ['interested', 'Interested', 'Interested'], ['meetings', 'Meetings set', 'Meetings Set']].map(([k, label, title]) => (
-              <button key={k} type="button" className={`mh-mini-it${miniTone[k] ? ' mh-tone-' + miniTone[k] : ''}`} onClick={() => setDetail({ title, query: cardQ[k], total: counts[k] })}>
-                <span>{label}</span><b>{n(k)}</b>
-              </button>
-            ))}
-          </div>
           <TargetCard user={user} variant="soft" />
         </section>
 
         <div className="mh-tiles">
+          {/* Funnel order: each count is every lead that REACHED the stage. */}
           {tile('Total leads', n('leads'), periodSub, () => setDetail({ title: 'Total Leads', query: cardQ.leads, total: counts.leads }))}
+          {tile('Contacted', n('connected'), 'reached', () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), counts.connected ? 'accent' : '')}
+          {tile('Interested', n('interested'), 'qualified', () => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested }), counts.interested ? 'good' : '')}
+          {tile('Meetings set', n('meetings'), periodSub, () => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings }), counts.meetings ? 'good' : '')}
           {tile('Conversion rate', counts.sourced == null ? '—' : contactRate + '%', 'contacted ÷ sourced', () => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
-          {tile('Untouched', n('untouched'), view.oldestUntouchedAt ? 'oldest ' + view.oldestUntouchedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'all called', () => setDetail({ title: 'Untouched · oldest first', query: cardQ.untouched, total: counts.untouched, sort: 'oldest' }), counts.untouched ? 'warn' : '')}
-          {tile('Follow-up pending', n('followPending'), 'scheduled in pipeline', () => setDetail({ title: 'Follow-Up Pending', query: cardQ.followPending, total: counts.followPending }), counts.followPending ? 'accent' : '')}
-          {tile('Not interested', n('notInterested'), 'disqualified', () => setDetail({ title: 'Not Interested', query: cardQ.notInterested, total: counts.notInterested }), counts.notInterested ? 'danger' : '')}
         </div>
 
         <SmartTodo />
 
-        <section className="mh-sec" aria-label="Today's call list">
-          <SecHead title="Today's call list" count={view.queue.length} action={view.queue.length > QUEUE_CAP ? 'See all' : null} onAction={() => nav('leads')} />
-          {!bookReady ? <LoadingBlock label="Building your call list…" />
-            : shown.length === 0 ? <p className="mh-note">All caught up. No leads waiting to be called.</p>
-            : (
-              <div className="mh-card mh-list">
-                {shown.map(({ l, r, score }) => {
-                  const sl = scoreLabel(score);
-                  return (
-                    <div key={l.id} className="mh-list-row">
-                      <button type="button" className="mh-row-main" onClick={() => setPanLead(l.id)}>
-                        <span className="mh-row-name">{l.name}</span>
-                        <span className="mh-row-meta">{[l.phone, SRC_LABELS[l.source] || l.source].filter(Boolean).join(' · ')}</span>
-                        <span className="mh-tags"><span className={`mh-status mh-rs ${r.cls}`}>{r.label}</span><span className="mh-score" style={{ color: sl.color }}>{sl.label}</span></span>
-                      </button>
-                      <a className="mh-act" href={`tel:${l.phone}`} aria-label={`Call ${l.name}`}><Mi aria-hidden="true">call</Mi></a>
-                      {l.phone && chatOk && (
-                        <button type="button" className="mh-act" aria-label={`WhatsApp ${l.name}`} onClick={() => setChatTarget(l)}><Mi aria-hidden="true">chat</Mi></button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-        </section>
-
         <section className="mh-sec" aria-label="Meetings and visits">
           <SecHead title="Meetings & visits" />
-          {pipelineBlock}
+          <div className="mh-tiles">
+            {STAGES.map(s => tile(s.label, stageVal(s.key), '', () => openStage(s), pipe[s.key] ? s.tone || '' : ''))}
+          </div>
         </section>
         {conversionBlock}
         <SuccessGauge user={user} />
@@ -391,25 +353,14 @@ export default function AgentDash() {
           Each value is a server-side count and each click fetches that set one
           page at a time (KpiSheet), so none of these rows are downloaded until
           somebody asks to see them. */}
-      <div className="grid-4">
+      {/* Funnel order, then Conversion Rate (a ratio, not a stage). Each count
+          is every lead that REACHED the stage; the pipeline below continues it. */}
+      <div className="grid-5">
         <StatCard val={n('leads')} label="Total Leads" sub={periodSub} onClick={() => setDetail({ title: 'Total Leads', query: cardQ.leads, total: counts.leads })} />
-        <StatCard val={n('connected')} label="Connected" tone={counts.connected ? 'accent' : ''} sub="called" onClick={() => setDetail({ title: 'Connected', query: cardQ.connected, total: counts.connected })} />
+        <StatCard val={n('connected')} label="Contacted" tone={counts.connected ? 'accent' : ''} sub="reached" onClick={() => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected })} />
         <StatCard val={n('interested')} label="Interested" tone={counts.interested ? 'good' : ''} sub="qualified" onClick={() => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested })} />
-        <StatCard val={n('notInterested')} label="Not Interested" tone={counts.notInterested ? 'danger' : ''} sub="disqualified" onClick={() => setDetail({ title: 'Not Interested', query: cardQ.notInterested, total: counts.notInterested })} />
-      </div>
-
-      {/* Performance + workload — every card tells the agent what to do or how they're doing */}
-      <div className="grid-4">
-        <StatCard val={counts.sourced == null ? '—' : contactRate + '%'} label="Conversion Rate" tone={contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : ''} sub="contacted ÷ sourced" onClick={() => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced })} />
-        <StatCard
-          val={n('untouched')}
-          label="Untouched"
-          tone={counts.untouched ? 'warn' : ''}
-          sub={view.oldestUntouchedAt ? 'oldest ' + view.oldestUntouchedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'all called'}
-          onClick={() => setDetail({ title: 'Untouched · oldest first', query: cardQ.untouched, total: counts.untouched, sort: 'oldest' })}
-        />
-        <StatCard val={n('followPending')} label="Follow-Up Pending" tone={counts.followPending ? 'accent' : ''} sub="scheduled in pipeline" onClick={() => setDetail({ title: 'Follow-Up Pending', query: cardQ.followPending, total: counts.followPending })} />
         <StatCard val={n('meetings')} label="Meetings Set" tone={counts.meetings ? 'good' : ''} sub={periodSub} onClick={() => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings })} />
+        <StatCard val={counts.sourced == null ? '—' : contactRate + '%'} label="Conversion Rate" tone={contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : ''} sub="contacted ÷ sourced" onClick={() => setDetail({ title: 'Conversion · sourced leads', query: cardQ.sourced, total: counts.sourced })} />
       </div>
 
       {/* Meeting → visit pipeline */}
@@ -418,47 +369,6 @@ export default function AgentDash() {
       {/* Where leads drop off, and the last 30 days of stage events */}
       {conversionBlock}
 
-      {/* Today's call list */}
-        <div className="iad-calls">
-          <div className="iad-queue">
-            <div className="iad-q-hd">
-              <span className="iad-q-ttl">Today's call list</span>
-              {view.queue.length > 0 && <span className="iad-q-ct">{view.queue.length}</span>}
-            </div>
-            {!bookReady ? (
-              <LoadingBlock label="Building your call list…" />
-            ) : shown.length === 0 ? (
-              <div className="iad-q-empty">
-                <Mi>check_circle</Mi>
-                <b>All caught up</b>
-                <span>No leads waiting to be called.</span>
-              </div>
-            ) : (
-              <div className="iad-q-list">
-                {shown.map(({ l, r, score }) => {
-                  const sl = scoreLabel(score);
-                  return (
-                    <div key={l.id} className="iad-q-row" onClick={() => setPanLead(l.id)}>
-                      <div className="iad-q-info">
-                        <div className="iad-q-name">{l.name}</div>
-                        <div className="iad-q-meta">{l.phone} · {SRC_LABELS[l.source] || l.source}</div>
-                      </div>
-                      <span className={`iad-rs ${r.cls}`}>{r.label}</span>
-                      <span className="iad-q-score" style={{ color: sl.color }}>{sl.label}</span>
-                      <a className="iad-q-call" href={`tel:${l.phone}`} title="Call" onClick={e => e.stopPropagation()}><Mi>call</Mi></a>
-                      {l.phone && chatOk && (
-                        <button className="iad-q-wa" title="WhatsApp Chat" onClick={e => { e.stopPropagation(); setChatTarget(l); }}><Mi>chat</Mi></button>
-                      )}
-                    </div>
-                  );
-                })}
-                {view.queue.length > QUEUE_CAP && (
-                  <div className="iad-q-more" onClick={() => nav('leads')}>View all in Leads</div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
         {/* Rail: follow-up to-do, monthly target, success rate, site visits */}

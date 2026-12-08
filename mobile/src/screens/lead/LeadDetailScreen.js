@@ -160,7 +160,7 @@ function Actions({ l, openSheet, navigation }) {
   const s = l.status;
 
   if (r === ROLES.AGENT) {
-    if (s === 'NEW') add('contacted', { label: 'Connected', icon: 'phone-callback', onPress: () => doStatus('CONTACTED') });
+    if (s === 'NEW') add('contacted', { label: 'Contacted', icon: 'phone-callback', onPress: () => doStatus('CONTACTED') });
     add('interested', { label: 'Interested', icon: 'thumb-up', variant: 'soft', tone: 'brand', disabled: PAST_QUALIFY.includes(s), onPress: () => doStatus('INTERESTED') });
     if (s === 'INTERESTED' && canSee(user, 'meeting')) add('set-meeting', { label: 'Set meeting', icon: 'event', variant: 'soft', tone: 'teal', onPress: () => openSheet('meeting') });
     if (['NEW', 'CONTACTED', 'INTERESTED', 'MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE'].includes(s)) {
@@ -180,13 +180,13 @@ function Actions({ l, openSheet, navigation }) {
 
   // The Not Interested handler re-engages a lead with the first-contact buttons.
   if (isNiHandler(user) && s === 'NOT_INTERESTED') {
-    add('ni-contacted', { label: 'Connected', icon: 'phone-callback', onPress: () => doStatus('CONTACTED') });
+    add('ni-contacted', { label: 'Contacted', icon: 'phone-callback', onPress: () => doStatus('CONTACTED') });
     add('ni-interested', { label: 'Interested', icon: 'thumb-up', variant: 'soft', tone: 'brand', onPress: () => doStatus('INTERESTED') });
     if (!block) add('ni-noans', { label: attemptLabel, icon: 'phone-missed', variant: 'ghost', busy: naBusy, onPress: doNoAnswer });
   }
 
   if (r === ROLES.TL || r === ROLES.MGMT) {
-    const inDeal = ['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'NEGOTIATING'].includes(s);
+    const inDeal = ['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'OFFER_SENT', 'NEGOTIATING'].includes(s);
     if (inDeal) add('deal', { label: 'Close as won', icon: 'emoji-events', onPress: () => openSheet('deal') });
     if (inDeal && s !== 'NEGOTIATING') add('neg', { label: 'Mark as negotiating', icon: 'balance', variant: 'soft', tone: 'warn', onPress: () => doStatus('NEGOTIATING') });
     if (inDeal) add('lost', { label: 'Mark as lost', icon: 'thumb-down', variant: 'soft', tone: 'danger', onPress: () => openSheet('lost') });

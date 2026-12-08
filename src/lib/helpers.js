@@ -207,7 +207,7 @@ export function scoreLead(lead, acts) {
   if (!lead) return 0;
   let score = 0;
   // Status progression (0–45)
-  const statusPts = { NEW: 5, CONTACTED: 12, INTERESTED: 22, MEETING_SET: 32, SITE_VISIT_SCHEDULED: 38, SITE_VISIT_DONE: 45, NEGOTIATING: 45 };
+  const statusPts = { NEW: 5, CONTACTED: 12, INTERESTED: 22, MEETING_SET: 32, SITE_VISIT_SCHEDULED: 38, SITE_VISIT_DONE: 45, OFFER_SENT: 45, NEGOTIATING: 45 };
   score += statusPts[lead.status] || 0;
   // Budget (0–12)
   if (lead.budget >= 10000000) score += 12;

@@ -99,7 +99,7 @@ function History({ api, lead, tz, canAct, paused, manualSendOn, onClose, onSent,
         <dt>Status</dt><dd><Badge status={lead.status} />{blockedWhy(lead, true) && <span className="mcx-why"> · {blockedWhy(lead, true)}</span>}</dd>
         <dt>Created</dt><dd>{t(lead.created_at)}</dd>
         <dt>Meta cutoff (7 days)</dt><dd>{t(lead.cutoff_at)}</dd>
-        <dt>Agent marked Connected or Interested</dt><dd>{lead.qualified ? t(lead.qualified_at) : 'No'}</dd>
+        <dt>Agent marked Contacted or Interested</dt><dd>{lead.qualified ? t(lead.qualified_at) : 'No'}</dd>
         <dt>Click id (ctwa_clid)</dt><dd>{lead.has_clid ? 'Present' : 'Missing'}</dd>
         <dt>Accepted by Meta</dt><dd>{t(lead.accepted_at)}</dd>
       </dl>

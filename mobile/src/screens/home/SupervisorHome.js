@@ -586,7 +586,7 @@ export function TeamLeadHome({ navigation }) {
     let alive = true;
     // Only leads that carry an offer: forwarding to a Team Lead requires one
     // (fwdLead), so anything else in these statuses is not theirs to close.
-    const statuses = or(eq('status', 'NEGOTIATING'), eq('status', 'SITE_VISIT_DONE'));
+    const statuses = or(eq('status', 'NEGOTIATING'), eq('status', 'OFFER_SENT'), eq('status', 'SITE_VISIT_DONE'));
     const extra = offerCol ? [statuses, notNull('offer_sent_at')] : [statuses];
     queryLeads({ user, involved: true, extra }, { page: 0, size: 50, sort: 'updated' })
       .then((res) => { if (alive && res) setClosingRows(offerCol ? res.rows : res.rows.filter((l) => hasOffer(l, getDB()))); });
@@ -600,7 +600,7 @@ export function TeamLeadHome({ navigation }) {
   const lost = leads.filter((l) => l.status === 'DEAL_CLOSED_LOST' && inRange(l.updatedAt));
   // Same offer gate as the query above.
   const neg = leads.filter((l) => l.status === 'NEGOTIATING' && hasOffer(l, db));
-  const toClose = leads.filter((l) => l.status === 'SITE_VISIT_DONE' && hasOffer(l, db));
+  const toClose = leads.filter((l) => l.status === 'OFFER_SENT' || (l.status === 'SITE_VISIT_DONE' && hasOffer(l, db)));
   const bookClosing = [...neg, ...toClose];
   const closing = closingRows || bookClosing;
   const teamActs = allActs.filter((a) => teamUserIds.includes(a.userId) && inRange(a.timestamp));
@@ -623,7 +623,7 @@ export function TeamLeadHome({ navigation }) {
   const E = rangeEnd.toISOString();
   const closedStatuses = 'status.in.(DEAL_CLOSED_WON,DEAL_CLOSED_LOST)';
   const wonQ = { extra: [eq('status', 'DEAL_CLOSED_WON')], dateField: 'updated_at', start: S, end: E };
-  const closingQ = { extra: [or(eq('status', 'NEGOTIATING'), eq('status', 'SITE_VISIT_DONE')), notNull('offer_sent_at')] };
+  const closingQ = { extra: [or(eq('status', 'NEGOTIATING'), eq('status', 'OFFER_SENT'), eq('status', 'SITE_VISIT_DONE')), notNull('offer_sent_at')] };
   const closedQ = { extra: [closedStatuses], dateField: 'updated_at', start: S, end: E };
   const newLeadsQ = { start: S, end: E };
   const visitsQ = { extra: ['site_visit_done_date.not.is.null'], dateField: 'site_visit_done_date', start: S, end: E };

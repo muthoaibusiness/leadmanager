@@ -32,7 +32,7 @@ export default function AgentCard({ agent }) {
   const leadCount = stats ? stats.leads : leads.length;
   const converted = stats
     ? stats.converted
-    : leads.filter(l => l.status === 'SITE_VISIT_DONE' || l.status === 'DEAL_CLOSED_WON').length;
+    : leads.filter(l => ['SITE_VISIT_DONE', 'OFFER_SENT', 'DEAL_CLOSED_WON'].includes(l.status)).length;
   const projLabel = agent.projects === 'ALL'
     ? 'All projects'
     : (Array.isArray(agent.projects) && agent.projects.length

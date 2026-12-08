@@ -29,7 +29,7 @@ export function TickGauge({ pct = 0, label }) {
 // than imported from successRate.js because these are now query terms, not
 // Array.filter predicates — the numerator and denominator are two counts, so
 // the gauge no longer needs a single lead row in memory.
-const REACHED_TL = ['NEGOTIATING', 'DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST'];
+const REACHED_TL = ['OFFER_SENT', 'NEGOTIATING', 'DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST'];
 const inList = (col, vals) => `${col}.in.(${vals.join(',')})`;
 
 // Success rate is role-specific — each role is measured on its own objective,

@@ -2,7 +2,8 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Mi from '../Mi.jsx';
 import BackButton from '../BackButton.jsx';
 import { useApp } from '../../context/AppContext.jsx';
-import { ROLES } from '../../lib/constants.js';
+import { ROLES, canCustomers, canPrices } from '../../lib/constants.js';
+import UserHover from '../UserHover.jsx';
 import { countLeads, getHoldRequests, getLead, ensureLead } from '../../lib/db.js';
 import { seedNextPage, usePageOverlay } from '../../hooks/useNavHistory.js';
 import useIsPhone from '../../hooks/useIsPhone.js';
@@ -355,6 +356,17 @@ export default function AvailableUnitsView() {
   // A taken unit: its status and current booking. The desktop panel's card,
   // and the phone sheet's (opened by the dock's status button), whose own
   // header already names the unit, so the card there starts at the status.
+  // A sold unit's sales sheet row (projects.js, `sheet`): who sold it (customer
+  // access) and its total value (price access). Its dates and payments are
+  // stored, not shown.
+  const saleRows = () => {
+    const s = cur?.status === 'sold' ? cur.loc.unit.sheet : null;
+    if (!s || !canCustomers(user)) return [];
+    return [
+      ['Sold by', s.soldBy ? <UserHover id={s.soldById} name={s.soldBy} role="Salesperson" /> : ''],
+      ['Total value', canPrices(user) && Number(s.totalValue) ? `BDT ${Number(s.totalValue).toLocaleString('en-US')}` : ''],
+    ];
+  };
   const statusPill = () => <span className="fpu-st"><i className={`fp-dot st-${cur.status}`} style={look(cur).color ? { background: look(cur).color } : undefined} />{look(cur).label}</span>;
   const takenCard = () => (
     <div className="fpu">
@@ -373,6 +385,7 @@ export default function AvailableUnitsView() {
               ['Request', booking ? (booking.status === 'pending' ? 'Waiting for approval' : booking.status === 'approved' ? `Approved by ${booking.decidedBy || 'management'}` : 'Rejected') : ''],
               ['Booked until', cur.loc.unit.holdUntil ? new Date(cur.loc.unit.holdUntil).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : ''],
               ['Offer', booking?.dealTotal ? taka(booking.dealTotal) : ''],
+              ...saleRows(),
             ].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
           {cur.loc.unit.clientId

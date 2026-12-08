@@ -7,6 +7,7 @@ import { canCustomers, canPrices } from '../../lib/constants.js';
 import { loadProjectDocLog } from '../../lib/shopDocs.js';
 import { shortCode } from '../../lib/floorText.js';
 import Pager from './Pager.jsx';
+import UserHover from '../UserHover.jsx';
 import usePage from '../../hooks/usePage.js';
 
 // Booking › a project › Overview: the project at a glance. Figures on top, then who bought the
@@ -58,13 +59,21 @@ export default function ProjectOverview({ project }) {
     ['Docs sent', docs == null ? '…' : docs, ''],
   ];
 
-  return <OverviewBody k={k} sold={sold} held={held} holds={holds} seeCust={seeCust} />;
+  return <OverviewBody k={k} sold={sold} held={held} holds={holds} seeCust={seeCust} seePrice={seePrice} />;
 }
 
+// The one money column shown: the sale's total value (unit.sheet). The sheet's dates and
+// payments (received, dues, installments) are stored, not shown.
+const MONEY = [['totalValue', 'Total value']];
+const num = (v) => (Number(v) ? Number(v).toLocaleString('en-US') : '—');
+
 // The figures and the two tables, each table 10 rows a page.
-function OverviewBody({ k, sold, held, holds, seeCust }) {
+function OverviewBody({ k, sold, held, holds, seeCust, seePrice }) {
   const soldPg = usePage(sold);
   const holdPg = usePage(holds);
+  const cols = seePrice ? MONEY : [];
+  const sum = (key) => sold.reduce((s, u) => s + (Number(u.sheet?.[key]) || 0), 0);
+  const soldSft = sold.reduce((s, u) => s + (u.size || 0), 0);
   return (
     <div className="pov">
       <div className="pov-k">
@@ -75,19 +84,26 @@ function OverviewBody({ k, sold, held, holds, seeCust }) {
         <h3>Customers <i>{sold.length}</i></h3>
         {sold.length === 0 ? <p className="pov-none">No unit sold yet.</p> : (
           <div className="pov-scroll"><table className="pov-t">
-            <thead><tr><th>Unit</th><th>Customer</th><th>Contact</th><th>Booked</th><th>Paid</th><th className="r">Size</th></tr></thead>
+            <thead><tr><th>Unit</th><th>Customer</th><th>Contact</th><th className="r">Size</th>
+              {cols.map(([key, label]) => <th key={key} className="r">{label}</th>)}<th>Sold by</th></tr></thead>
             <tbody>
               {soldPg.rows.map(u => (
                 <tr key={u.id}>
                   <td><span className="pov-u" title={u.id}>{shortCode(u.id)}</span></td>
                   <td>{u.clientName || <span className="pov-mu">Not recorded</span>}</td>
-                  <td className="mono">{u.clientPhone || u.sheet?.phone || '—'}</td>
-                  <td className="mono pov-mu">{day(u.bookingDate || u.sheet?.bookingDate)}</td>
-                  <td className="mono pov-mu">{day(u.paymentDate || u.sheet?.paymentDate)}</td>
-                  <td className="mono r">{u.size ? u.size.toLocaleString('en-IN') : '—'}</td>
+                  <td className="mono">{u.clientPhone || u.sheet?.phone || '—'}{u.sheet?.phone2 && <><br />{u.sheet.phone2}</>}</td>
+                  <td className="mono r">{u.size ? u.size.toLocaleString('en-US') : '—'}</td>
+                  {cols.map(([key]) => <td key={key} className="mono r">{num(u.sheet?.[key])}</td>)}
+                  <td>{u.sheet?.soldBy ? <UserHover id={u.sheet.soldById} name={u.sheet.soldBy} role="Salesperson" /> : <span className="pov-mu">—</span>}</td>
                 </tr>
               ))}
             </tbody>
+            {cols.length > 0 && <tfoot><tr>
+              <td colSpan={3}><b>Total · {sold.length} units</b></td>
+              <td className="mono r"><b>{soldSft.toLocaleString('en-US')}</b></td>
+              {cols.map(([key]) => <td key={key} className="mono r"><b>{num(sum(key))}</b></td>)}
+              <td />
+            </tr></tfoot>}
           </table></div>
         )}
         <Pager pg={soldPg} />

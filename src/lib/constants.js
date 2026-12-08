@@ -23,7 +23,11 @@ export { NAV_SCOPES, FEATURE_KEYS, DATA_KEYS, defaultFeatures, canManageUser, as
 // that list fully dictates access (overrides role defaults). Otherwise fall back to
 // the strict role-based NAV_SCOPES. Profile is always available (logout/account).
 // isActive is not checked here: the session itself ends for an inactive account.
-export const canSee = (user, key) => !!user && hasFeature({ ...user, isActive: true }, key);
+// HIDDEN_VIEWS are switched off for everyone, whatever the role or grant says:
+// the page, its menu entries and its URL all go (App.jsx redirects home).
+// AI Trainer: turned off 2026-12-08; remove it from this set to bring it back.
+export const HIDDEN_VIEWS = new Set(['aitrainer']);
+export const canSee = (user, key) => !!user && !HIDDEN_VIEWS.has(key) && hasFeature({ ...user, isActive: true }, key);
 
 // Below this width the sidebar is an overlay drawer; from 1024px it is docked
 // (and can be collapsed). Keep in step with the 1023px breakpoints in index.css.
@@ -122,6 +126,8 @@ export const STATUS_LABELS = {
   MEETING_SET: 'Meeting Set',
   SITE_VISIT_SCHEDULED: 'Visit Scheduled',
   SITE_VISIT_DONE: 'Visit Done',
+  // The agent forwarded the lead to a Team Lead with an offer (fwdLead).
+  OFFER_SENT: 'Offer Sent',
   NEGOTIATING: 'Negotiating',
   DEAL_CLOSED_WON: 'Deal Won',
   DEAL_CLOSED_LOST: 'Deal Lost',
@@ -134,7 +140,7 @@ export const STATUS_LABELS = {
 // vocabulary lives in exactly one place.
 export const STATUS_FLOW = [
   'NEW', 'CONTACTED', 'INTERESTED', 'MEETING_SET',
-  'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'NEGOTIATING', 'DEAL_CLOSED_WON',
+  'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'OFFER_SENT', 'NEGOTIATING', 'DEAL_CLOSED_WON',
 ];
 
 // Statuses that mean a lead reached `from` or went past it. DEAL_CLOSED_LOST is

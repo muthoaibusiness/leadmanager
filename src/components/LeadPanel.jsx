@@ -239,12 +239,15 @@ function Actions({ l }) {
   const btns = [];
 
   // The Agent works a lead end to end: first contact → Interested → Set Meeting
-  // → Attend → Site Visit → Visit Done → Forward to Team Lead.
-  if (r === ROLES.AGENT) {
+  // → Attend → Site Visit → Visit Done → Forward to Team Lead. Admin
+  // (Management) gets the same stage buttons on any lead, on top of its deal
+  // and Transfer actions below; Forward stays the Agent's (Admin transfers).
+  const admin = r === ROLES.MGMT;
+  if (r === ROLES.AGENT || admin) {
     const s = l.status;
     if (s === 'NEW') btns.push(
       <button key="contacted" className="btn btn-p btn-full" onClick={() => doStatus('CONTACTED')}>
-        <Mi>phone_callback</Mi>Connected
+        <Mi>phone_callback</Mi>Contacted
       </button>
     );
     // Interested is kept visible at every status: from INTERESTED on (PAST_QUALIFY)
@@ -256,7 +259,7 @@ function Actions({ l }) {
         <Mi>thumb_up</Mi>Interested
       </button>
     );
-    if (s === 'INTERESTED' && canSee(user, 'meeting')) btns.push(
+    if (s === 'INTERESTED' && (admin || canSee(user, 'meeting'))) btns.push(
       <button key="set-meeting" className="btn btn-teal btn-full" onClick={() => openModal('set-meeting')}>
         <Mi>event</Mi>Set Meeting
       </button>
@@ -325,7 +328,7 @@ function Actions({ l }) {
     const teamRoute = s !== 'NEGOTIATING' && s !== 'DEAL_CLOSED_WON' && s !== 'DEAL_CLOSED_LOST' && s !== 'NOT_INTERESTED' && l.assignedTo === user.id;
     const tlRoute = s === 'SITE_VISIT_DONE';
     const selfRoute = canSelfForward(user) && l.assignedTo !== user.id;
-    if (teamRoute || tlRoute || selfRoute) btns.push(
+    if (!admin && (teamRoute || tlRoute || selfRoute)) btns.push(
       <button key="fwd-agent" className="btn btn-g btn-full" onClick={() => openModal('forward-agent')}>
         <Mi>swap_horiz</Mi>Forward to Agent
       </button>
@@ -338,7 +341,7 @@ function Actions({ l }) {
   if (isNiHandler(user) && l.status === 'NOT_INTERESTED') {
     btns.push(
       <button key="ni-contacted" className="btn btn-p btn-full" onClick={() => doStatus('CONTACTED')}>
-        <Mi>phone_callback</Mi>Connected
+        <Mi>phone_callback</Mi>Contacted
       </button>,
       <button key="ni-interested" className="btn btn-success btn-full" onClick={() => doStatus('INTERESTED')}>
         <Mi>thumb_up</Mi>Interested
@@ -355,7 +358,7 @@ function Actions({ l }) {
     // A lead in the Team Lead's hands (forwarded by an Agent arrives at Meeting Set /
     // Visit Scheduled / Visit Done) — let the TL act on any deal-stage lead, not
     // only Visit Done / Negotiating, so a forwarded lead can always be closed.
-    const DEAL_STAGE = ['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'NEGOTIATING'];
+    const DEAL_STAGE = ['MEETING_SET', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_DONE', 'OFFER_SENT', 'NEGOTIATING'];
     const inDeal = DEAL_STAGE.includes(l.status);
     if (inDeal) btns.push(
       <button key="deal" className="btn btn-success btn-full" onClick={() => openModal('deal')}>
