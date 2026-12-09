@@ -316,6 +316,7 @@ function PageHero() {
   // Every dashboard now has its own greeting header — skip the generic hero.
   if (view === 'dashboard') return null;
   if (view === 'conversations') return null; // chat ships its own compact bar
+  if (view === 'booking') return null; // the header's breadcrumb already names the page
   // Phones: the Projects pages' own header replaces the hero. Prospects keeps
   // its hero actions (Add Customer, Import) under its own header; the title
   // and subtitle give way to that header.

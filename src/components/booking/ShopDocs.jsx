@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { saveProject } from '../../lib/projects.js';
 import {
   DOCS, DSTAGE, docReady, docState, stageOf, genText, fileKind,
-  uploadKitFile, approveKit, addShopLog, buildFloorPlanFile, docKey, absUrl,
+  uploadKitFile, approveKit, addShopLog, buildProjectFloorPlans, locationMessage, docKey, absUrl,
 } from '../../lib/shopDocs.js';
 import { waAccountFor, waConversationForLead, waSendMessage, waRetry, WA_ACCOUNT_LABEL } from '../../lib/wa.js';
 import { fmtAgo } from '../../lib/helpers.js';
 import DocViewer from './DocViewer.jsx';
+import FloorPlanPicker from './FloorPlanPicker.jsx';
 
 // The shop panel's Documents and History tabs. Documents: the kit by stage, a
 // dot per item (ready / draft / missing), view, upload (management) and a send
@@ -46,6 +47,23 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
   const upKey = useRef(null);
   const manage = canManage(user);
 
+  // Cut the floor-plan pages out of a brochure (a link, an uploaded file URL or the PDF File) and
+  // save them as this project's Floor plans document. A brochure whose pages are pictures has no
+  // text to find them by, so the manager is shown its pages to tick (FloorPlanPicker).
+  const [building, setBuilding] = useState('');
+  const [picker, setPicker] = useState(null); // the brochure source being picked from
+  const makePlans = async (source, lead = '', only = null) => {
+    try {
+      setBuilding('Reading the brochure…');
+      const n = await buildProjectFloorPlans(cid, project, source, user, (i, t) => setBuilding(`Drawing floor plan ${Math.min(i + 1, t)} of ${t}…`), only);
+      reload();
+      showToast(`${lead}Floor plans document created from the brochure (${n} pages)`, 'ok');
+    } catch (err) {
+      if (err.code === 'NO_PLAN_PAGES' && !only) { setPicker(source); showToast(`${lead}No page says "floor plan" in text. Tick the floor-plan pages.`, 'ok'); }
+      else showToast(`${lead}Floor plans not created: ${err.message || err}`, 'err');
+    } finally { setBuilding(''); }
+  };
+
   const ready = DOCS.filter(d => docReady(d, lib)).length;
   const toggle = (k) => { const s = new Set(sel); if (s.has(k)) s.delete(k); else s.add(k); setSel(s); };
   const chosen = DOCS.filter(d => sel.has(d.k) && docReady(d, lib));
@@ -54,10 +72,15 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f || !upKey.current) return;
+    const key = upKey.current;
     setBusy(true);
-    const r = await uploadKitFile(cid, docKey(upKey.current, project), f, user);
+    const r = await uploadKitFile(cid, docKey(key, project), f, user);
     setBusy(false);
-    if (r.ok) { showToast('File added to the document kit', 'ok'); reload(); } else showToast(r.error, 'err');
+    if (!r.ok) { showToast(r.error, 'err'); return; }
+    showToast('File added to the document kit', 'ok');
+    // A brochure PDF also gets its floor plans cut out as their own document, automatically.
+    if (key === 'brochure' && f.type === 'application/pdf') await makePlans(f, 'Brochure saved. ');
+    reload();
   };
   const approve = async (k, on = true) => { setBusy(true); const ok = await approveKit(cid, docKey(k, project), user, on); setBusy(false); if (ok) { reload(); showToast(on ? 'Approved. It can now be sent to clients.' : 'Approval withdrawn.', 'ok'); } else showToast('Could not change the approval', 'err'); };
 
@@ -67,26 +90,15 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
     const keep = (project.media?.links || []).filter(l => !/brochure/i.test(l.label || ''));
     const r = await saveProject(project.id, { media: { ...project.media, links: url ? [...keep, { label: 'Brochure', url }] : keep } });
     if (r.ok) { refreshDB(); reload(); showToast(url ? 'Brochure link saved for this project' : 'Brochure link removed', 'ok'); } else showToast(`Not saved: ${r.error}`, 'err');
+    // A new brochure link also gets its floor plans cut out as their own document.
+    if (r.ok && url) await makePlans(url, 'Link saved. ');
     return r.ok;
   };
   // Management: cut the floor-plan pages out of the uploaded brochure into their own document.
-  const [building, setBuilding] = useState('');
   const buildPlans = async () => {
-    const url = lib.brochure?.url;
+    const url = lib.brochure?.url || lib.brochure?.link;
     if (!url || building) return;
-    try {
-      setBuilding('Reading the brochure…');
-      const { file: pdf, pages } = await buildFloorPlanFile(url, project.name.replace(/[^\w]+/g, '-').replace(/-+$/, ''), (i, n) => setBuilding(`Drawing floor plan ${Math.min(i + 1, n)} of ${n}…`));
-      setBuilding('Saving…');
-      const r = await uploadKitFile(cid, docKey('floorplans', project), pdf, user);
-      if (!r.ok) throw new Error(r.error);
-      reload();
-      showToast(`Floor plans document updated from the brochure (${pages.length} pages)`, 'ok');
-    } catch (e) {
-      showToast(`Not updated: ${e.message || e}`, 'err');
-    } finally {
-      setBuilding('');
-    }
+    await makePlans(url, '');
   };
   const send = async () => {
     if (!picked?.phone || !chosen.length || sending) return;
@@ -146,6 +158,24 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
     showToast(failed || `${sent.length} document${sent.length > 1 ? 's' : ''} sent to ${client} from ${WA_ACCOUNT_LABEL[conv.account]}${skipped ? ` (${skipped} have no file yet)` : ''}`, failed ? 'err' : 'ok');
   };
 
+  // Address, map and map link as ONE message, from the number the customer already chats with.
+  const sendLocation = async () => {
+    const loc = locationMessage(project);
+    if (!picked?.phone || sending) return;
+    if (!loc) { showToast('This project has no address yet. Add it in Edit project.', 'err'); return; }
+    if (waSettings && waSettings.enabled === false) { showToast('WhatsApp chat is switched off in Chat Settings.', 'err'); return; }
+    setSending('Sending location…');
+    const res = await waConversationForLead(picked, user);
+    if (!res.ok) { setSending(''); showToast(res.error, 'err'); return; }
+    const conv = res.conversation;
+    let r = await waSendMessage(waSettings, { conversation: conv, user, type: 'text', body: loc.text });
+    if (!r.ok && r.optimistic) { await new Promise(ok => setTimeout(ok, GAP_MS)); r = await waRetry(waSettings, r.optimistic, conv, user); }
+    if (r.ok) await addShopLog(cid, { propertyId: project.id, unitId: shop.code, kind: 'docs_sent', client, contact: mask(picked.phone), channel: `WhatsApp · ${WA_ACCOUNT_LABEL[conv.account] || conv.account}`, docs: ['address_map'] }, user);
+    setSending('');
+    if (r.ok) reload();
+    showToast(r.ok ? `Address and map sent to ${client} from ${WA_ACCOUNT_LABEL[conv.account]}` : (r.error || 'The message failed.'), r.ok ? 'ok' : 'err');
+  };
+
   if (!loaded) return <div className="bk-hint">Loading documents…</div>;
   if (missing) return <div className="bk-taken"><Mi>info</Mi><div><b>Document kit is not set up</b><span>Apply supabase/migrations/0071_shop_docs.sql to turn it on.</span></div></div>;
 
@@ -188,7 +218,8 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
         </div>
       ))}
 
-      {previewDoc && <DocViewer doc={previewDoc} project={project} shop={shop} floorName={floorName} entry={lib[previewDoc.k]} manage={manage} busy={busy} onApprove={(on) => approve(previewDoc.k, on)} onSaveLink={saveBrochure} brochureUrl={lib.brochure?.url || ''} onBuildPlans={buildPlans} building={building} onClose={() => setView(null)} />}
+      {picker && <FloorPlanPicker source={picker} project={project} onClose={() => setPicker(null)} onBuild={(blob, pages) => { setPicker(null); makePlans(blob, '', pages); }} />}
+      {previewDoc && <DocViewer doc={previewDoc} project={project} shop={shop} floorName={floorName} entry={lib[previewDoc.k]} manage={manage} busy={busy} onApprove={(on) => approve(previewDoc.k, on)} onSaveLink={saveBrochure} brochureUrl={lib.brochure?.url || lib.brochure?.link || ''} onBuildPlans={buildPlans} building={building} onClose={() => setView(null)} />}
 
       <div className="bkd-send">
         {picked ? (
@@ -200,6 +231,9 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
         ) : <div className="bk-hint">Choose a customer above to send documents.</div>}
         <button type="button" className="bk-btn primary" disabled={!chosen.length || !picked?.phone || !!sending} onClick={send}>
           {sending ? sending : chosen.length ? `Send ${chosen.length} document${chosen.length > 1 ? 's' : ''} on WhatsApp` : 'Select documents'}
+        </button>
+        <button type="button" className="bk-btn" disabled={!picked?.phone || !!sending} onClick={sendLocation} title="Project name, address and a map link in one WhatsApp message">
+          <Mi>location_on</Mi>Send address &amp; map
         </button>
         {!manage && <div className="bk-hint">Management adds and approves the files.</div>}
       </div>

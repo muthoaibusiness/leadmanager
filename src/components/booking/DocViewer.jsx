@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { docFile, kitDoc, genDoc, previewUrl, brochureLink } from '../../lib/shopDocs.js';
 
 // The popup a document's view button opens (as on the Citizen Avenue page):

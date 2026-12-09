@@ -925,3 +925,12 @@
 .bk-cell.s-sold .bk-cell-id, .bkm-tile.s-sold .bkm-code { color: var(--bk-muted); }
 .bk-cell.s-sold .bk-shape polygon { stroke: color-mix(in srgb, var(--bk-fg) 42%, transparent) !important; stroke-dasharray: none; }
 .bk-cell.s-sold[data-custom] { opacity: 1; }
+
+/* Floor-plan page picker (brochures with no text) */
+.bkd-pk { width: min(980px, 100%); }
+.bkd-pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.bkd-pk-it { display: grid; gap: 4px; padding: 6px; background: var(--bk-surface); border: 2px solid var(--bk-line); border-radius: var(--rad-10, 10px); cursor: pointer; color: inherit; text-align: center; font: inherit; }
+.bkd-pk-it.on { border-color: var(--bk-accent, #34d399); background: var(--bk-accent-soft, rgb(52 211 153 / .12)); }
+.bkd-pk-th { display: grid; place-items: center; aspect-ratio: 1 / 1; background: #fff; border-radius: var(--rad-6, 6px); overflow: hidden; }
+.bkd-pk-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.bkd-pk-no { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--bk-muted); }

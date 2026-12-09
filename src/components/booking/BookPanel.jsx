@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { setUnitStatus } from '../../lib/projects.js';
 import { createHoldRequest } from '../../lib/db.js';

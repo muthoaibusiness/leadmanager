@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 
 // A dropdown in the Booking look, used instead of the browser's own <select>
 // list (which cannot be styled). The list opens in a portal under the button, so

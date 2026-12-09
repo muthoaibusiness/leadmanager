@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { countLeads, getHoldRequests } from '../../lib/db.js';
 import { unitSize, unitPrice, projectKey, maskRequest } from '../../lib/projects.js';

@@ -1,4 +1,4 @@
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import useLeadBook from '../../hooks/useLeadBook.js';
@@ -40,7 +40,7 @@ const clampZoom = (z) => Math.min(ZMAX, Math.max(1, Math.round(z * 100) / 100));
 const sortPlans = (plans) => [...plans].sort((a, b) => (b.order ?? 0) - (a.order ?? 0) || byCode(a.name || '', b.name || ''));
 
 // A project opens on three tabs: Overview (figures, customers, holds), Booking (the plan) and Documents.
-const PTABS = [['overview', 'Overview', 'insights'], ['booking', 'Booking', 'event_seat'], ['docs', 'Documents', 'description']];
+const PTABS = [['overview', 'Overview', 'pie_chart'], ['booking', 'Booking', 'event_seat'], ['docs', 'Documents', 'folder_open']];
 
 export default function ShopBookingView() {
   const { bookProj, setBookProj, user } = useApp();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import useShopDocs from '../../hooks/useShopDocs.js';
 import { STATUS, taka } from '../../lib/floorPlan.js';

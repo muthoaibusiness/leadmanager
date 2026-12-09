@@ -1,11 +1,13 @@
 import { useApp } from '../../context/AppContext.jsx';
-import { getLeads, getBookings, bookingPaid } from '../../lib/db.js';
+import { getLeads, getBookings } from '../../lib/db.js';
 import { fmtBDT } from '../../lib/helpers.js';
 import useLeadBook from '../../hooks/useLeadBook.js';
+import { planProjects } from '../../lib/projects.js';
+import { customerRows } from '../../lib/customers.js';
 import StatTrend from '../StatTrend.jsx';
 import { Ring, Meter, PeriodSelect, CustomRange } from './MobileBits.jsx';
 
-// The four headline KPIs — Revenue, New Customers, Collected, Win Rate — as
+// The headline KPIs — Total Value, Customers, Win Rate — as
 // one row of StatTrend cards on the Management Home. The row scopes itself to
 // the signed-in account through getLeads(), and bookings count when they
 // belong to a lead in that scope. The cards are read-only: no click, no
@@ -19,7 +21,7 @@ import { Ring, Meter, PeriodSelect, CustomRange } from './MobileBits.jsx';
 const alive = (arr) => arr.filter(v => v > 0).length >= 2;
 
 // `variant="hero"` (the phone Home): the same numbers as one summary card —
-// revenue won with the card's change line, collected / booked / new, and the
+// total value won with the card's change line, booked / customers, and the
 // win rate as a ring. Nothing is counted differently.
 export default function KpiRow({ variant }) {
   useLeadBook(); // the row reduces over the scope's leads; they are not in the boot load
@@ -37,14 +39,11 @@ export default function KpiRow({ variant }) {
   const won = scoped.filter(l => l.status === 'DEAL_CLOSED_WON');
   const lost = scoped.filter(l => l.status === 'DEAL_CLOSED_LOST');
   const closedList = [...won, ...lost];
-  const rev = won.reduce((s, l) => s + (l.dealValue || 0), 0);
   const wr = closedList.length ? Math.round(won.length / closedList.length * 100) : 0;
 
   // Bookings on this scope's leads, minus the dead ones.
   const bookings = getBookings().filter(b => leadIds.has(b.leadId) && !['EXPIRED', 'CANCELLED'].includes(b.status));
-  const collected = bookings.reduce((s, b) => s + bookingPaid(b), 0);
   const booked = bookings.reduce((s, b) => s + (b.total || 0), 0);
-  const paidPct = booked ? Math.round(collected / booked * 100) : 0;
 
   // ── time buckets ──
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
@@ -67,22 +66,23 @@ export default function KpiRow({ variant }) {
     return { points: bucketsOf(12, 'month').map(sumIn(rows, at, val)), window: '12-month trend' };
   };
   const at = (k) => (r) => (r[k] ? new Date(r[k]) : null);
-  const revGraph = withShape(14, leads.filter(l => l.status === 'DEAL_CLOSED_WON'), at('updatedAt'), l => l.dealValue || 0);
-  const leadGraph = withShape(7, leads, at('createdAt'), () => 1);
   const closedGraph = withShape(14, leads.filter(l => l.status === 'DEAL_CLOSED_WON' || l.status === 'DEAL_CLOSED_LOST'), at('updatedAt'), () => 1);
-  const newCount = bucketsOf(14, 'day').map(sumIn(leads, at('createdAt'), () => 1)).reduce((s, v) => s + v, 0);
+
+  // Total Value and Customers are the all-time totals of the Customers page: every sold
+  // unit's buyer, and the sum of their total values. They come from the units (the same
+  // rows as Admin › Customers), not from won leads, so they cover every sale however it
+  // was recorded, and the date filter does not shrink them.
+  const sold = customerRows(planProjects()).filter(r => r.status === 'sold');
+  const rev = sold.reduce((s, r) => s + (Number(r.totalValue) || 0), 0);
+  const customers = sold.length;
 
   const cards = [
-    { label: 'Revenue', value: fmtBDT(rev), points: revGraph.points, kind: 'area', icon: 'taka',
-      ...(revGraph.window ? { sub: `Won, ${revGraph.window}` } : { delta: revGraph.delta }) },
-    { label: 'New Customers', value: newCount, points: leadGraph.points, kind: 'bars', icon: 'up',
-      ...(leadGraph.window ? { sub: `New, ${leadGraph.window}` } : { delta: leadGraph.delta }) },
-    { label: 'Collected', value: fmtBDT(collected), sub: booked ? `${paidPct}% of ${fmtBDT(booked)} booked` : 'Nothing booked yet', pct: paidPct, kind: 'pill', icon: 'down' },
+    { label: 'Total Value', value: fmtBDT(rev), sub: 'all sold units', kind: 'pill', pct: 100, icon: 'taka' },
+    { label: 'Customers', value: customers, sub: 'total customers', kind: 'pill', pct: 100, icon: 'up' },
     { label: 'Win Rate', value: wr + '%', sub: `${won.length} won · ${lost.length} lost${closedGraph.window ? ' · ' + closedGraph.window.replace('-', '').replace('week trend', 'w').replace('month trend', 'm') : ''}`, points: closedGraph.points, kind: 'dots', icon: 'refresh' },
   ];
 
   if (variant === 'hero') {
-    const delta = revGraph.window ? null : revGraph.delta;
     return (
       <section className="mh-card mh-hero" aria-label="Overview">
         <div className="mh-hero-top">
@@ -91,23 +91,17 @@ export default function KpiRow({ variant }) {
         </div>
         <CustomRange />
         <div className="mh-big">
-          <span className="mh-lbl">Revenue won</span>
+          <span className="mh-lbl">Total value</span>
           <span className="mh-num">{fmtBDT(rev)}</span>
-          {delta != null && (
-            <span className={`mh-delta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? '+' : '−'}{Math.abs(delta)}% vs last week</span>
-          )}
         </div>
-        <div className="mh-trio">
-          <div><span className="mh-lbl">Collected</span><b>{fmtBDT(collected)}</b></div>
+        <div className="mh-trio mh-trio-2">
           <div><span className="mh-lbl">Booked</span><b>{fmtBDT(booked)}</b></div>
-          <div><span className="mh-lbl">New · 14 days</span><b>{newCount}</b></div>
+          <div><span className="mh-lbl">Customers</span><b>{customers}</b></div>
         </div>
         <div className="mh-hero-foot">
           <Ring pct={wr} label={`Win rate ${wr} percent`} />
-          {/* Win rate | Collected of booked, side by side */}
           <div className="mh-meters mh-meters-row">
             <Meter label="Win rate" value={`${won.length} won · ${lost.length} lost`} pct={wr} />
-            <Meter label="Collected of booked" value={booked ? `${paidPct}%` : 'Nothing booked yet'} pct={paidPct} />
           </div>
         </div>
       </section>
@@ -115,7 +109,7 @@ export default function KpiRow({ variant }) {
   }
 
   return (
-    <div className="grid-4 kpi-cards">
+    <div className="grid-4 kpi-cards kpi-3">
       {cards.map((c, i) => <StatTrend key={i} {...c} />)}
     </div>
   );
