@@ -1,4 +1,4 @@
-import { ROLES, normRole, isNiHandler, canSelfForward, STATUS_LABELS, SRC_LABELS, PAST_CONTACT, OFFER_MAX } from './constants.js';
+import { ROLES, effectiveRole, normRole, isNiHandler, canSelfForward, STATUS_LABELS, SRC_LABELS, PAST_CONTACT, OFFER_MAX } from './constants.js';
 import { pruneNotifList } from './notifRetention.js';
 import { clearDeviceData } from './deviceCache.js';
 import { setOfferResolver } from './offerRegistry.js';
@@ -1112,8 +1112,8 @@ export async function fetchUserActivity(userId, { limit = 40 } = {}) {
 // That cache drives the lead panel's own timeline loading (ensureLeadActs), and
 // a partial history there would hide its spinner and shorten its timeline.
 //
-// `act` is the Last Activity column: the newest row of any type written by a
-// person (isPersonAct). Bots, Meta CAPI and DB cleanups write no such row, so
+// `act` is the Last Activity column: the newest row of any type written by an
+// agent (isAgentAct). Bots, Meta CAPI and DB cleanups write no such row, so
 // they never move it -- unlike lead.updatedAt, which any column write bumps.
 export async function fetchLastFollowups(leadIds) {
   const ids = [...new Set((leadIds || []).filter(Boolean))];
@@ -1152,7 +1152,7 @@ export function lastFollowupFor(leadId, fromServer) {
 // the pick is stable. A row without a valid timestamp never beats one with.
 function pickLatest(slot, a) {
   if (!slot || !a) return;
-  const keys = [a.type === 'FOLLOW_UP' ? 'fu' : isAgentNote(a) ? 'note' : null, isPersonAct(a) ? 'act' : null];
+  const keys = [a.type === 'FOLLOW_UP' ? 'fu' : isAgentNote(a) ? 'note' : null, isAgentAct(a) ? 'act' : null];
   keys.forEach(key => {
     if (!key) return;
     const cur = slot[key];
@@ -1161,11 +1161,16 @@ function pickLatest(slot, a) {
   });
 }
 
-// Written by a person: not the system, not an automated source (Meta CAPI has
-// no user_id), not the AI CMO (cmo-*). Same rule as the server filter above.
-function isPersonAct(a) {
+// Last Activity counts only what an AGENT did to the lead (call, follow-up, note, status
+// change, edit). An admin / management / team-lead edit -- e.g. fixing a name -- is a person
+// too, but it is not the lead being worked, so it never moves the column. Not the system, not
+// an automated source (Meta CAPI has no user_id), not the AI CMO (cmo-*). Agent = effectiveRole
+// AGENT (Agent, Meeting Agent, Executive), looked up in the cached users.
+function isAgentAct(a) {
   const u = a?.userId;
-  return typeof u === 'string' && u !== '' && u !== 'system' && !u.startsWith('cmo-');
+  if (typeof u !== 'string' || u === '' || u === 'system' || u.startsWith('cmo-')) return false;
+  const user = (getDB().users || []).find(x => x.id === u);
+  return !!user && effectiveRole(user) === ROLES.AGENT;
 }
 
 function actTime(a) {

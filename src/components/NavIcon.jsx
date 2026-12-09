@@ -1,5 +1,5 @@
 import {
-  House, MessageSquareText, Calendar, User, Kanban, CircleUser, ClipboardList, ChartColumn, TrendingUp, FileText,
+  House, MessageSquareText, Calendar, User, Kanban, CircleUser, ClipboardList, ChartColumn, ChartNoAxesColumn, FileText,
   Megaphone, CircleCheck, Building, LayoutGrid, Package, Users, UserCog, Sparkles, IdCard, Globe, Navigation, Building2,
 } from 'lucide-react';
 import Mi from './Mi.jsx';
@@ -18,7 +18,7 @@ const ICONS = {
   account_circle: CircleUser,     // Contacts, Profile
   event_note: ClipboardList,      // Sales Activity
   bar_chart: ChartColumn,         // Reports
-  analytics: TrendingUp,          // Analytics
+  analytics: ChartNoAxesColumn,   // Analytics
   description: FileText,          // Reports (performance)
   dynamic_form: Megaphone,        // Facebook Leads
   inbox: CircleCheck,             // Requests (approvals)

@@ -7,7 +7,8 @@ import { readBrochure } from '../../lib/shopDocs.js';
 // pages cannot be found by reading them. This shows every page as a thumbnail and
 // the manager ticks the floor plans; the pages ticked become the Floor plans document.
 // `source`: the brochure link / file URL, or the PDF File itself.
-export default function FloorPlanPicker({ source, project, onBuild, onClose }) {
+export default function FloorPlanPicker({ source, project, kind = 'plans', onBuild, onClose }) {
+  const map = kind === 'map'; // one page: the location map picture
   const [state, setState] = useState({ blob: null, n: 0, error: '' });
   const [picked, setPicked] = useState(() => new Set());
   const grid = useRef(null);
@@ -41,17 +42,17 @@ export default function FloorPlanPicker({ source, project, onBuild, onClose }) {
     return () => window.removeEventListener('keydown', k, true);
   }, [onClose]);
 
-  const toggle = (p) => setPicked((s) => { const x = new Set(s); if (x.has(p)) x.delete(p); else x.add(p); return x; });
+  const toggle = (p) => setPicked((s) => { if (map) return s.has(p) ? new Set() : new Set([p]); const x = new Set(s); if (x.has(p)) x.delete(p); else x.add(p); return x; });
 
   return createPortal(
     <div className="bk bkd-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bkd-modal bkd-pk" role="dialog" aria-label={`Choose the floor plans of ${project.name}`}>
+      <div className="bkd-modal bkd-pk" role="dialog" aria-label={`Choose the ${map ? 'map page' : 'floor plans'} of ${project.name}`}>
         <div className="bkd-modal-h">
-          <h3>Choose the floor plans · {project.name}</h3>
+          <h3>{map ? 'Choose the map page' : 'Choose the floor plans'} · {project.name}</h3>
           <button type="button" className="bk-close" aria-label="Close" onClick={onClose}><Mi>close</Mi></button>
         </div>
         <div className="bkd-modal-b">
-          <p className="bk-cap" style={{ margin: '0 0 10px' }}>No page of this brochure says "floor plan" in text, so tick the floor-plan pages yourself. They become the project's Floor plans document.</p>
+          <p className="bk-cap" style={{ margin: '0 0 10px' }}>{map ? 'No page of this brochure says "map" in text, so tick the page that shows the location map. It becomes the project\'s Address & map picture.' : 'No page of this brochure says "floor plan" in text, so tick the floor-plan pages yourself. They become the project\'s Floor plans document.'}</p>
           {state.error ? <div className="bk-hint">{state.error}</div> : !state.n ? <div className="bk-hint">Reading the brochure…</div> : null}
           <div className="bkd-pk-grid" ref={grid}>
             {Array.from({ length: state.n }, (_, i) => i + 1).map((p) => (
@@ -65,7 +66,7 @@ export default function FloorPlanPicker({ source, project, onBuild, onClose }) {
         <div className="bkd-modal-f">
           <button type="button" className="bk-btn" onClick={onClose}>Cancel</button>
           <button type="button" className="bk-btn primary" disabled={!picked.size || !state.blob} onClick={() => onBuild(state.blob, [...picked])}>
-            Create floor plans ({picked.size} {picked.size === 1 ? 'page' : 'pages'})
+            {map ? 'Use this page as the map' : `Create floor plans (${picked.size} ${picked.size === 1 ? 'page' : 'pages'})`}
           </button>
         </div>
       </div>

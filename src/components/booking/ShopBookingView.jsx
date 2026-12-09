@@ -58,7 +58,6 @@ export default function ShopBookingView() {
   return (
     <div className="bk bkx">
       <div className="bkx-head">
-        <button type="button" className="bk-chip bk-back" onClick={() => setBookProj(null)} title="All projects"><Mi>arrow_back</Mi>Projects</button>
         <h2>{project.name}</h2>
         <div className="rqx-tabs" role="tablist" aria-label="Project">
           {PTABS.map(([k, l, ic]) => (

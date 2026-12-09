@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { backfillFloorPlans, libOf } from '../../lib/shopDocs.js';
 import Mi from './Ic.jsx';
-import { projectCover } from '../../lib/projects.js';
+import { projectCover, saveProject } from '../../lib/projects.js';
 import { bookingPlans } from '../../lib/floorText.js';
 import { getProperty } from '../../lib/db.js';
-import { canSee } from '../../lib/constants.js';
+import { canSee, effectiveRole, ROLES } from '../../lib/constants.js';
 import { useApp } from '../../context/AppContext.jsx';
 import useProjectNav from '../../hooks/useProjectNav.js';
 
@@ -16,7 +16,8 @@ import useProjectNav from '../../hooks/useProjectNav.js';
 export default function ProjectList({ projects, onPick }) {
   const { user, setPropEdit, openModal, showToast } = useApp();
   const pnav = useProjectNav();
-  const manage = canSee(user, 'properties');
+  // An agent books from here but never edits or adds projects, whatever features were granted.
+  const manage = canSee(user, 'properties') && effectiveRole(user) !== ROLES.AGENT;
   const edit = (id) => { const p = getProperty(id); if (p) { setPropEdit(p); openModal('property-edit'); } };
   const [q, setQ] = useState('');
   // Management: cut a floor-plans document out of every project's uploaded brochure that has none yet.
@@ -26,9 +27,10 @@ export default function ProjectList({ projects, onPick }) {
     if (plansBusy) return;
     setPlansBusy('Starting…');
     try {
-      const r = await backfillFloorPlans(libOf(user.companyId), projects, user, setPlansBusy);
+      const r = await backfillFloorPlans(libOf(user.companyId), projects, user, setPlansBusy, saveProject);
       const parts = [];
       if (r.made.length) parts.push(`${r.made.length} created (${r.made.join(', ')})`);
+      if (r.addresses.length) parts.push(`address added from the brochure (${r.addresses.join(', ')})`);
       if (r.skipped) parts.push(`${r.skipped} already had one`);
       if (r.none.length) parts.push(`no floor-plan text (open its Documents › Floor plans › Create from the brochure and tick the pages): ${r.none.join(', ')}`);
       if (r.failed.length) parts.push(`failed: ${r.failed.map(f => `${f.name} (${f.error})`).join('; ')}`);
@@ -54,7 +56,7 @@ export default function ProjectList({ projects, onPick }) {
               <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" aria-label="Search projects" />
             </label>
           )}
-          {canPlans && <button type="button" className="bk-btn" disabled={!!plansBusy} onClick={buildAllPlans} title="Cut the floor plans out of every uploaded brochure that has no floor-plans file yet"><Mi>description</Mi>{plansBusy || 'Floor plans from brochures'}</button>}
+          {canPlans && <button type="button" className="bk-btn" disabled={!!plansBusy} onClick={buildAllPlans} title="Cut the floor plans out of every brochure that has no floor-plans file yet, and fill in missing addresses from the brochures"><Mi>description</Mi>{plansBusy || 'Floor plans from brochures'}</button>}
           {manage && <button type="button" className="bk-btn primary bkp-add" onClick={pnav.addProperty}><Mi>add</Mi>Add project</button>}
           </div>
         </header>

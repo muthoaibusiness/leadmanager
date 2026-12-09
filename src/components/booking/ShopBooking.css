@@ -663,6 +663,8 @@
 .bkx-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-width: 0; }
 .bkx-head h2 { margin: 0; font-family: var(--bk-display); font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
 .bkx-head .rqx-tabs { margin-left: auto; }
+/* On a computer the header's breadcrumb already ends with the project's name: show it once. */
+@media (min-width: 721px) { .bkx-head h2 { display: none; } .bkx-head .rqx-tabs { margin-left: 0; } }
 .bkx-head .rqx-tabs .bk-chip { display: inline-flex; align-items: center; gap: 6px; }
 .bkx-head .rqx-tabs .bk-chip .mi { font-size: 18px; }
 .bkx-body { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
@@ -684,9 +686,9 @@
 .pov-sec h3 i { font-style: normal; font-family: var(--bk-mono); font-size: 12px; color: var(--bk-muted); }
 .pov-sec h3 small { font: 400 12.5px var(--bk-body); color: var(--bk-faint); margin-left: auto; }
 .pov-scroll { overflow-x: auto; border: 1px solid var(--bk-line); border-radius: var(--rad-12, 12px); background: var(--bk-surface); }
-.pov-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pov-t { width: 100%; min-width: 720px; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
 .pov-t th { text-align: left; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--bk-muted); font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--bk-accent); white-space: nowrap; }
-.pov-t td { padding: 7px 10px; border-top: 1px solid var(--bk-line); white-space: nowrap; vertical-align: middle; }
+.pov-t td { padding: 7px 10px; border-top: 1px solid var(--bk-line); white-space: nowrap; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
 .pov-t .r { text-align: right; }
 .pov-t .mono { font-family: var(--bk-mono); font-size: 12.5px; }
 .pov-t .ok { color: var(--bk-accent); } .pov-t .bad { color: var(--bk-bad); }

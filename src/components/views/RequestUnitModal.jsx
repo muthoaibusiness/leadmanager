@@ -4,7 +4,7 @@ import FloorCanvas from '../booking/FloorCanvas.jsx';
 import { StackTable } from '../booking/StackGrid.jsx';
 import { getProjectById, maskProject } from '../../lib/projects.js';
 import { useApp } from '../../context/AppContext.jsx';
-import { canCustomers, canPrices } from '../../lib/constants.js';
+import { canCustomers, canPrices, canSeeDealValue } from '../../lib/constants.js';
 import { textFloor, landmarks, shopLabel, stackOf } from '../../lib/floorText.js';
 import { fmtBDT, fmtAgo } from '../../lib/helpers.js';
 import '../booking/ShopBooking.css';
@@ -69,7 +69,7 @@ export default function RequestUnitModal({ r, onClose, onDecide, onOpenBooking, 
               <div className="acx-df"><span className="bk-cap"><Mi>person</Mi>Client</span>{r.clientName || '—'}</div>
               <div className="acx-df"><span className="bk-cap"><Mi>call</Mi>Phone</span>{r.clientPhone ? <a href={`tel:${r.clientPhone}`}>{r.clientPhone}</a> : '—'}</div>
               <div className="acx-df"><span className="bk-cap"><Mi>support_agent</Mi>Requested by</span>{r.agentName || '—'}</div>
-              <div className="acx-df"><span className="bk-cap"><Mi>payments</Mi>Deal value</span>{r.dealTotal ? fmtBDT(r.dealTotal) : '—'}</div>
+              {canSeeDealValue(user) && <div className="acx-df"><span className="bk-cap"><Mi>payments</Mi>Deal value</span>{r.dealTotal ? fmtBDT(r.dealTotal) : '—'}</div>}
               <div className="acx-df"><span className="bk-cap"><Mi>schedule</Mi>Requested</span>{fmtAgo(r.createdAt)}<i className="rqm-sub">{day(r.createdAt)}</i></div>
               <div className="acx-df"><span className="bk-cap"><Mi>lock_clock</Mi>{r.status === 'pending' ? 'Hold until' : 'Held until'}</span>{r.holdUntil ? day(r.holdUntil) : r.status === 'pending' ? 'Set when approved (2 days)' : '—'}</div>
               {r.status !== 'pending' && <div className="acx-df"><span className="bk-cap"><Mi>gavel</Mi>Decided by</span>{r.decidedBy || '—'}<i className="rqm-sub">{day(r.decidedAt)}</i></div>}

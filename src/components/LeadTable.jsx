@@ -4,7 +4,7 @@ import Mi from './Mi.jsx';
 import Avatar from './Avatar.jsx';
 import './booking/ShopBooking.css';
 import { fmtDateTimeAP, fmtRel, leadDisplayStatus, rlabel, ini, avc } from '../lib/helpers.js';
-import { SRC_LABELS, ROLES, effectiveRole } from '../lib/constants.js';
+import { SRC_LABELS, ROLES, effectiveRole, canSeeDealValue, maskDealValue } from '../lib/constants.js';
 import { useApp } from '../context/AppContext.jsx';
 import { bulkDeleteLeads, lastFollowupFor, getDB } from '../lib/db.js';
 import TransferLeadModal from './modals/TransferLeadModal.jsx';
@@ -12,6 +12,8 @@ import useChanged from '../hooks/useChanged.js';
 import useFitRows from '../hooks/useFitRows.js';
 import './LeadTable.css';
 
+// The customer's initials circle beside the name: switched off for now, flip this to bring it back.
+const SHOW_PERSON_AVATAR = false;
 export const PAGE_SIZE = 10; // a page fills the screen with no scrolling (useFitRows), on computers and phones
 
 
@@ -28,7 +30,9 @@ function LastActivityCell({ lead, fromServer, pending }) {
   const wait = pending && !fromServer;
   const t = act?.timestamp ? new Date(act.timestamp).getTime() : NaN;
   const at = Number.isFinite(t) ? new Date(t).toISOString() : '';
-  const what = act?.description || '';
+  const { user } = useApp();
+  // an Agent never reads a deal's amount: "Deal WON — BDT 59.9L · …" shows without it
+  const what = (act?.type === 'DEAL' && !canSeeDealValue(user) ? maskDealValue(act.description) : act?.description) || '';
   const who = act?.userName || '';
   return (
     <div className="lt-two">
@@ -230,7 +234,7 @@ export default function LeadTable({ leads, total = null, page: pageProp, onPage,
                     )}
                     <td className="lt-c-person">
                       <span className="lt-person">
-                        <span className="lt-av" style={{ background: avc(l.name) }}>{ini(l.name)}</span>
+                        {SHOW_PERSON_AVATAR && <span className="lt-av" style={{ background: avc(l.name) }}>{ini(l.name)}</span>}
                         <span className="lt-pn"><b>{l.name}</b><span className="rqx-mono">{l.phone}</span></span>
                         {l.phone && chatOk && (
                           <button type="button" className="lt-wa" title={`Chat on WhatsApp with ${l.name || 'this person'}`} aria-label={`Chat with ${l.name}`}

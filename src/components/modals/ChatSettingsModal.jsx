@@ -96,7 +96,7 @@ export default function ChatSettingsModal() {
                 <Mi>{enabled ? 'toggle_on' : 'toggle_off'}</Mi>{enabled ? 'On' : 'Off'}
               </button>
             </div>
-            <div className="ea-count">Turning this off hides Conversations for every non-admin account.</div>
+            <div className="ea-count">Turning this off hides Chats for every non-admin account.</div>
           </div>
 
           <div className="fl">
@@ -157,7 +157,7 @@ export default function ChatSettingsModal() {
             </div>
             <div className="ea-count">
               Management and Master always have access. With this list empty, only a Dubai agent account can open
-              Conversations.
+              Chats.
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import Mi from '../Mi.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { getLeads, getBookings } from '../../lib/db.js';
 import { fmtBDT, fmtD, ini, avc } from '../../lib/helpers.js';
+import { canSeeDealValue } from '../../lib/constants.js';
 import useLeadBook from '../../hooks/useLeadBook.js';
 
 // Clients = leads that booked a unit or closed won. Clicking one opens the
@@ -45,7 +46,7 @@ export default function ClientsView() {
                 <div className="cl-it-s">{cbk?.propertyName || c.propertyInterest || c.phone}</div>
               </div>
               <div className="cl-card-r">
-                {cbk ? <span className="cl-it-v">{fmtBDT(cbk.total)}</span> : null}
+                {cbk && canSeeDealValue(user) ? <span className="cl-it-v">{fmtBDT(cbk.total)}</span> : null}
                 <span className="cl-since">Since {fmtD(c.createdAt)}</span>
               </div>
             </button>

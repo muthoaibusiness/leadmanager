@@ -49,33 +49,28 @@ export default function ChatList({ conversations, activeId, onSelect, connState,
 
   const scoped = account === 'all' ? conversations : conversations.filter(c => c.account === account);
   const totalUnread = scoped.reduce((s, c) => s + (c.unreadCount || 0), 0);
-  const mineCount = isMine ? scoped.filter(isMine).length : 0;
 
   return (
     <aside className="wa-list">
       <div className="wa-list-head">
-        <div className="wa-list-title">
-          <Mi>forum</Mi>
-          <span>Chats</span>
-          {totalUnread > 0 && <span className="wa-badge">{totalUnread}</span>}
-          <span className={`wa-conn wa-conn-${connState}`} title={`Realtime: ${connState}`} />
-        </div>
+        {/* No title row: the page header already says "Chats". The live-connection dot sits in the search box. */}
         <div className="wa-search">
           <Mi>search</Mi>
-          <input placeholder="Search name, number or message" value={q} onChange={e => setQ(e.target.value)} />
+          <input placeholder="Search" aria-label="Search name, number or message" value={q} onChange={e => setQ(e.target.value)} />
           {q && <button className="wa-search-x" onClick={() => setQ('')}><Mi>close</Mi></button>}
+          <span className={`wa-conn wa-conn-${connState}`} title={`Realtime: ${connState}`} />
         </div>
         <div className="wa-filters cvl-tabs" role="tablist" aria-label="Which chats">
-          {isMine && <button role="tab" aria-selected={tab === 'mine'} className="bk-chip" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>Mine <i>{mineCount}</i></button>}
+          {isMine && <button role="tab" aria-selected={tab === 'mine'} className="bk-chip" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>Mine</button>}
           <button role="tab" aria-selected={tab === 'unread'} className="bk-chip" aria-pressed={tab === 'unread'} onClick={() => setTab('unread')}>Unread{totalUnread > 0 && <i>{totalUnread}</i>}</button>
-          <button role="tab" aria-selected={tab === 'all'} className="bk-chip" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>All <i>{scoped.length}</i></button>
+          <button role="tab" aria-selected={tab === 'all'} className="bk-chip" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>All</button>
         </div>
         {accounts.length > 1 && (
           <div className="wa-filters" role="group" aria-label="WhatsApp number">
-            <button className="bk-chip" aria-pressed={account === 'all'} onClick={() => setAccount('all')}>Both ({conversations.length})</button>
+            <button className="bk-chip" aria-pressed={account === 'all'} onClick={() => setAccount('all')}>Both</button>
             {accounts.map(a => (
               <button key={a} className="bk-chip" aria-pressed={account === a} onClick={() => setAccount(a)}>
-                {(WA_ACCOUNT_LABEL[a] || a).replace(' WhatsApp', '')} ({accountCounts[a]})
+                {(WA_ACCOUNT_LABEL[a] || a).replace(' WhatsApp', '')}
               </button>
             ))}
           </div>

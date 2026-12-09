@@ -3,7 +3,7 @@ import Mi from './Mi.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { getNotifs, getUnreadCount, markAllRead, markOneRead } from '../lib/db.js';
 import { fmtAgo } from '../lib/helpers.js';
-import { NOTIF_ICO, NOTIF_CLR } from '../lib/constants.js';
+import { NOTIF_ICO, NOTIF_CLR, canSeeDealValue, maskDealValue } from '../lib/constants.js';
 import { pushPermission, enablePush } from '../lib/webPush.js';
 import { isIOS, isStandalone } from '../lib/pwa.js';
 
@@ -95,7 +95,7 @@ export default function NotifBell() {
                 <div key={n.id} className={`ni${n.read ? '' : ' unread'}`} onClick={() => handleNotifClick(n)}>
                   <div className="ni-ico" style={{ background: clr }}><Mi>{ico}</Mi></div>
                   <div className="ni-bd">
-                    <div className="ni-msg">{n.message}</div>
+                    <div className="ni-msg">{canSeeDealValue(user) ? n.message : maskDealValue(n.message)}</div>
                     <div className="ni-sub">{fmtAgo(n.timestamp)}</div>
                   </div>
                   {!n.read && <div className="ni-dot" />}

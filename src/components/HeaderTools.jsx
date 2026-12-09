@@ -59,7 +59,7 @@ export function AiMenu() {
   if (!user) return null;
   const items = [
     canSee(user, 'aitrainer') && { key: 'aitrainer', ico: 'smart_toy', lbl: 'AI Trainer' },
-    chatOk && { key: 'conversations', ico: 'forum', lbl: 'Conversations' },
+    chatOk && { key: 'conversations', ico: 'forum', lbl: 'Chats' },
   ].filter(Boolean);
   if (!items.length) return null;
 
