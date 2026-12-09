@@ -199,13 +199,17 @@ export function leadFilterParam(opts) {
 }
 
 // The sort keys the Leads tab offers, as PostgREST order clauses. `updated`
-// falls back to created_at for rows that have never been edited — nulls last,
-// or a never-touched lead would sort above everything.
+// (the Leads list default) is the newest Activity Timeline row from anyone --
+// agent, bot or system -- kept in leads.last_activity_at by migration 0079.
+// Not updated_at: that moves on any write to the row, even with no activity.
+// Before 0079 the column is missing; queryLeads then retries with
+// ORDER_LEGACY.updated.
 export const ORDER = {
   newest: 'created_at.desc',
   oldest: 'created_at.asc',
-  updated: 'updated_at.desc.nullslast,created_at.desc',
+  updated: 'last_activity_at.desc.nullslast,created_at.desc',
   name: 'name.asc',
   followup: 'next_followup.asc.nullslast',
   followupDesc: 'next_followup.desc.nullslast',
 };
+export const ORDER_LEGACY = { updated: 'updated_at.desc.nullslast,created_at.desc' };

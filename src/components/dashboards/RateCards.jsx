@@ -4,7 +4,7 @@ import './RateCards.css';
 // percentage, with the percentage in its middle, and what it is made of
 // ("72 of 116") beside it. A rate that is still being counted (`pct` null)
 // shows an empty ring and a dash.
-function RateCard({ title, hint, pct, n, d, tone, onClick }) {
+export function RateCard({ title, hint, pct, n, d, tone, onClick }) {
   const ready = pct != null && d != null;
   const R = 54, C = 2 * Math.PI * R;
   const p = ready ? Math.max(0, Math.min(100, pct)) : 0;
@@ -36,7 +36,7 @@ function RateCard({ title, hint, pct, n, d, tone, onClick }) {
           <span>of</span>
           <b>{ready ? d : '—'}</b>
         </div>
-        <div className="rc-hint">{hint}</div>
+        {hint && <div className="rc-hint">{hint}</div>}
       </div>
     </div>
   );

@@ -337,7 +337,7 @@ function PageHero() {
   // Titles come from VIEW_TITLES, which also labels the Back link to each page.
   const META = {
     dashboard: { sub: '' },
-    leads: { sub: leadCounts?.total == null ? 'Counting…' : `${leadCounts.total} leads · ${leadCounts.active ?? 0} active` },
+    leads: { sub: leadCounts?.total == null ? 'Counting…' : `${leadCounts.total} leads · ${leadCounts.active ?? '…'} active` },
     calendar: { sub: 'Your scheduled meetings' },
     pipeline: { sub: 'Drag deals across stages' },
     clients: { sub: '360° customer view' },
@@ -363,7 +363,7 @@ function PageHero() {
     title = agentFilter && agentName ? agentName : (tlUser?.name || 'Team') + "'s Team";
     // A drill-down is the case where the count matters most, and it is now the
     // count of exactly what is listed below.
-    sub = view === 'leads' && leadCounts?.total != null ? `${leadCounts.total} filtered customers` : 'Filtered customers';
+    sub = view === 'leads' && leadCounts?.shown != null ? `${leadCounts.shown} filtered customers` : 'Filtered customers';
   }
   // Projects → Available Units: the floor plan tab of the same page.
   const unitsTab = view === 'properties' && projTab === 'units';
@@ -769,13 +769,14 @@ export default function App() {
       if (e.key === 'Escape') {
         if (modal) { closeModal(); return; }
         if (panLead) { setPanLead(null); return; }
+        if (notifOpen) { setNotifOpen(false); return; } // Back already closes it (useNavHistory); Escape now does too
         if (sidebarOpen) { setSidebarOpen(false); return; } // the ≤1023px drawer
         if (searchRef?.current === document.activeElement) { setSearch(''); searchRef.current.blur(); }
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [user, modal, panLead, notifOpen, sidebarOpen, searchRef, closeModal, setPanLead, setSearch, setSidebarOpen, toggleSidebar]);
+  }, [user, modal, panLead, notifOpen, sidebarOpen, searchRef, closeModal, setPanLead, setNotifOpen, setSearch, setSidebarOpen, toggleSidebar]);
 
   // A tapped push notification (installed app): open its lead, or the bell when
   // it has none. The tap can arrive before sign-in has finished, so it is held

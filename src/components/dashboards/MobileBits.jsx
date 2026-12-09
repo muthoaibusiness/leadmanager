@@ -34,7 +34,7 @@ export function PeriodSelect() {
     }
   };
   // The pill opens a small menu (ui/menu.jsx); the picked option carries a
-  // dot. With All picked the pill reads "All projects".
+  // dot. With All picked the pill reads "All time".
   // Focus goes back to the pill on close only when the menu was opened from
   // the keyboard (so its focus ring shows then, and not after a tap).
   const all = active === 'allTime';
@@ -45,7 +45,7 @@ export function PeriodSelect() {
       trigger={(
         <button type="button" className="mh-period-btn"
           onPointerDown={() => { byKeyboard.current = false; }} onKeyDown={() => { byKeyboard.current = true; }}>
-          <span className="mh-period-tx">{all ? 'All projects' : current}</span>
+          <span className="mh-period-tx">{all ? 'All time' : current}</span>
         </button>
       )}>
       <MenuRadioGroup value={active} onChange={choose}>

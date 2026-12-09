@@ -854,7 +854,13 @@
 .bkp-body > b, .bkp-addr { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .bkp-stats { align-content: start; min-height: 2lh; }
 .bkp-foot { align-self: end; }
-@media (max-width: 720px) { .bkp-grid { grid-auto-rows: auto; } .bkp-stats { min-height: 0; } }
+/* Phones: the page is screen-high (Booking never scrolls the page), so without align-content the
+   grid stretched its rows to fill it: a gap under the title and cards far taller than their text. */
+@media (max-width: 720px) {
+  .bkp-grid { grid-auto-rows: auto; } .bkp-stats { min-height: 0; }
+  .bkp { align-content: start; }
+  .bkp-item > .bkp-card { grid-template-rows: none; }
+}
 
 /* Floor plan: drag to move around a zoomed plan */
 .bk-stage.can-pan { cursor: grab; }
