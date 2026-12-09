@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { countLeads, getHoldRequests } from '../../lib/db.js';
 import { unitSize, unitPrice, projectKey, maskRequest } from '../../lib/projects.js';
@@ -84,6 +84,8 @@ function OverviewBody({ k, sold, held, holds, seeCust, seePrice }) {
         <h3>Customers <i>{sold.length}</i></h3>
         {sold.length === 0 ? <p className="pov-none">No unit sold yet.</p> : (
           <div className="pov-scroll"><table className="pov-t">
+            {/* fixed widths: the columns stay put when the page changes */}
+            <colgroup><col style={{ width: 96 }} /><col /><col style={{ width: 150 }} /><col style={{ width: 90 }} />{cols.map(([key]) => <col key={key} style={{ width: 140 }} />)}<col /></colgroup>
             <thead><tr><th>Unit</th><th>Customer</th><th>Contact</th><th className="r">Size</th>
               {cols.map(([key, label]) => <th key={key} className="r">{label}</th>)}<th>Sold by</th></tr></thead>
             <tbody>
@@ -113,6 +115,7 @@ function OverviewBody({ k, sold, held, holds, seeCust, seePrice }) {
         <h3>On hold <i>{held.length}</i><small>agent holds end after 28 h · admin holds stay</small></h3>
         {holds.length === 0 ? <p className="pov-none">No unit is on hold.</p> : (
           <div className="pov-scroll"><table className="pov-t">
+            <colgroup><col style={{ width: 96 }} />{seeCust && <col />}<col />{/* held by */}<col style={{ width: 130 }} /><col style={{ width: 160 }} /></colgroup>
             <thead><tr><th>Unit</th>{seeCust && <th>Customer</th>}<th>Held by</th><th>Since</th><th>Left</th></tr></thead>
             <tbody>
               {holdPg.rows.map(h => (

@@ -10,7 +10,7 @@ export const VIEW_TITLES = {
   publicproject: 'Public Project',
   dashboard: 'Dashboard',
   leads: 'Leads',
-  conversations: 'Conversations',
+  conversations: 'Chats',
   calendar: 'Calendar',
   pipeline: 'Pipeline',
   clients: 'Contacts',

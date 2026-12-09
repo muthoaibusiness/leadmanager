@@ -5,6 +5,8 @@
 .wa-wrap.cvx { flex: none; display: flex; flex-direction: column; gap: 14px; }
 .cvx .wa-bar { align-items: center; }
 .cvx .wa-bar-t { font-family: var(--bk-display); font-size: 26px; font-weight: 600; text-transform: none; letter-spacing: -.015em; }
+/* On a computer the header's breadcrumb already names the page: show it once, and the thread count goes with the title. */
+@media (min-width: 721px) { .cvx .wa-bar-l { display: none; } }
 .cvx .wa-bar-sub { color: var(--bk-muted); font-size: 14px; }
 .cvx .wa-offline { color: var(--bk-held); font-size: 14px; }
 .cvx .wa-err { background: color-mix(in srgb, var(--bk-bad) 12%, transparent); border: 1px solid color-mix(in srgb, var(--bk-bad) 55%, var(--bk-line)); color: var(--bk-bad); border-radius: var(--bk-r); }

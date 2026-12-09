@@ -7,7 +7,7 @@ import { getLead, getActs, ensureLead, ensureLeadActs, hasFullActs, changeStatus
 import { hasColumn } from '../lib/supabase.js';
 import { fmtD, fmtDT, fmtBDT, rlabel, scoreLead, scoreLabel, leadDisplayStatus, fmtDateTimeAP } from '../lib/helpers.js';
 import ActivityTimeline from './ActivityTimeline.jsx';
-import { ROLES, SRC_LABELS, effectiveRole, isNiHandler, canSelfForward, DRAWER_MQ, canSee, PAST_QUALIFY } from '../lib/constants.js';
+import { ROLES, SRC_LABELS, effectiveRole, isNiHandler, canSelfForward, DRAWER_MQ, canSee, PAST_QUALIFY, canSeeDealValue, maskDealValue } from '../lib/constants.js';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import useChanged from '../hooks/useChanged.js';
 import { useProjectToast } from './project/projectToast.js';
@@ -47,7 +47,7 @@ function LeadInfo({ l }) {
   const specs = [];
   if (l.company && l.company !== '—') specs.push(['Company', l.company]);
   if (l.propertyInterest) specs.push(['Property', l.propertyInterest]);
-  if (l.dealValue > 0) specs.push(['Deal value', fmtBDT(l.dealValue)]);
+  if (l.dealValue > 0 && canSeeDealValue(user)) specs.push(['Deal value', fmtBDT(l.dealValue)]);
   // Client meeting the agent booked (Set Meeting).
   if (l.meetingAt) specs.push(['Meeting', (l.meetingType === 'OFFLINE' ? 'Offline' : 'Online') + ' · ' + fmtDateTimeAP(l.meetingAt)]);
   if (l.meetingLink) specs.push(['Meeting link', <a href={l.meetingLink} target="_blank" rel="noreferrer" className="ld-link">Join online meeting</a>]);
@@ -461,11 +461,13 @@ function OfferCard({ acts }) {
 }
 
 function Timeline({ acts, lead }) {
+  const { user } = useApp();
+  const showValue = canSeeDealValue(user);
   const items = acts.map(a => ({
     id: a.id,
     type: a.type,
     actor: userNameById(a.userId, (a.userName && a.userName !== 'system') ? a.userName : null),
-    description: a.description,
+    description: a.type === 'DEAL' && !showValue ? maskDealValue(a.description) : a.description,
     sub: a.durationSeconds > 0 ? `${Math.floor(a.durationSeconds / 60)}m ${a.durationSeconds % 60}s · ${fmtDT(a.timestamp)}` : fmtDT(a.timestamp),
   }));
   // Surface the lead's persistent notes (Message logs) as a pinned timeline entry.

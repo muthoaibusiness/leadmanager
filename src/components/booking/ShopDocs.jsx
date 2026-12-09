@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { saveProject } from '../../lib/projects.js';
+import { getProperty } from '../../lib/db.js';
 import {
   DOCS, DSTAGE, docReady, docState, stageOf, genText, fileKind,
-  uploadKitFile, approveKit, addShopLog, buildFloorPlanFile, docKey, absUrl,
+  uploadKitFile, approveKit, addShopLog, buildProjectFloorPlans, locationMessage, docKey, absUrl,
+  readBrochure, readBrochureDetails, applyBrochureDetails, buildProjectMap,
 } from '../../lib/shopDocs.js';
 import { waAccountFor, waConversationForLead, waSendMessage, waRetry, WA_ACCOUNT_LABEL } from '../../lib/wa.js';
 import { fmtAgo } from '../../lib/helpers.js';
 import DocViewer from './DocViewer.jsx';
+import FloorPlanPicker from './FloorPlanPicker.jsx';
 
 // The shop panel's Documents and History tabs. Documents: the kit by stage, a
 // dot per item (ready / draft / missing), view, upload (management) and a send
@@ -26,7 +29,7 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
   const { user, showToast, waSettings, refreshDB } = useApp();
   const { lib, missing, loaded, cid, reload } = store;
   const stage = stageOf(shop);
-  const first = (d) => docReady(d, lib) && (d.stage === stage || (stage !== 'pre' && d.stage === 'pre' && d.t === 'gen'));
+  const first = (d) => docReady(d, lib, project) && (d.stage === stage || (stage !== 'pre' && d.stage === 'pre' && d.t === 'gen'));
   // The ticked set follows the shop; a pick made by hand is kept until the shop changes.
   const [pick, setPick] = useState({ code: null, set: new Set() });
   const sel = pick.code === shop.code ? pick.set : new Set(DOCS.filter(first).map(d => d.k));
@@ -46,18 +49,63 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
   const upKey = useRef(null);
   const manage = canManage(user);
 
-  const ready = DOCS.filter(d => docReady(d, lib)).length;
+  // Cut the floor-plan pages out of a brochure (a link, an uploaded file URL or the PDF File) and
+  // save them as this project's Floor plans document. A brochure whose pages are pictures has no
+  // text to find them by, so the manager is shown its pages to tick (FloorPlanPicker).
+  const [building, setBuilding] = useState('');
+  const [picker, setPicker] = useState(null); // { source, kind }: the brochure being picked from, for the floor plans or the map page
+  const makePlans = async (source, lead = '', only = null) => {
+    let head = lead;
+    try {
+      setBuilding('Reading the brochure…');
+      // A link is read once (the server fetches it) and both jobs use that copy.
+      const pdf = typeof source === 'string' && !only ? await readBrochure(source) : source;
+      // The brochure's own address and map link fill what the project lacks (never over typed values).
+      if (!only) {
+        const got = await readBrochureDetails(pdf, setBuilding).then(d => applyBrochureDetails(getProperty(project.id) || project, d, saveProject)).catch(() => []);
+        if (got.length) { refreshDB(); head = `${lead}Brochure ${got.join(' and ')} added to the project. `; }
+      }
+      const n = await buildProjectFloorPlans(cid, project, pdf, user, (i, t) => setBuilding(`Drawing floor plan ${Math.min(i + 1, t)} of ${t}…`), only);
+      // The location map page, when a page's heading says "map" (a brochure of pictures is picked by hand).
+      const mapped = !only && !lib.locmap?.url ? await buildProjectMap(cid, project, pdf, user).then(() => true).catch(() => false) : false;
+      reload();
+      showToast(`${head}Floor plans document created from the brochure (${n} pages)${mapped ? ' and its map picture' : ''}`, 'ok');
+    } catch (err) {
+      if (err.code === 'NO_PLAN_PAGES' && !only) { setPicker({ source, kind: 'plans' }); showToast(`${head}No page says "floor plan" in text. Tick the floor-plan pages.`, 'ok'); }
+      else showToast(`${head}Floor plans not created: ${err.message || err}`, 'err');
+    } finally { setBuilding(''); }
+  };
+
+  // The location map picture, cut from the brochure page that shows it (a manual pick for picture-only brochures).
+  const makeMap = async (source, only = null) => {
+    try {
+      setBuilding('Reading the brochure…');
+      const page = await buildProjectMap(cid, project, source, user, only);
+      reload();
+      showToast(`Map picture saved from brochure page ${page}`, 'ok');
+    } catch (err) {
+      if (err.code === 'NO_MAP_PAGE' && !only) { setPicker({ source, kind: 'map' }); showToast('No page says "map" in text. Tick the map page.', 'ok'); }
+      else showToast(`Map picture not saved: ${err.message || err}`, 'err');
+    } finally { setBuilding(''); }
+  };
+
+  const ready = DOCS.filter(d => docReady(d, lib, project)).length;
   const toggle = (k) => { const s = new Set(sel); if (s.has(k)) s.delete(k); else s.add(k); setSel(s); };
-  const chosen = DOCS.filter(d => sel.has(d.k) && docReady(d, lib));
+  const chosen = DOCS.filter(d => sel.has(d.k) && docReady(d, lib, project));
 
   const upload = async (e) => {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f || !upKey.current) return;
+    const key = upKey.current;
     setBusy(true);
-    const r = await uploadKitFile(cid, docKey(upKey.current, project), f, user);
+    const r = await uploadKitFile(cid, docKey(key, project), f, user);
     setBusy(false);
-    if (r.ok) { showToast('File added to the document kit', 'ok'); reload(); } else showToast(r.error, 'err');
+    if (!r.ok) { showToast(r.error, 'err'); return; }
+    showToast('File added to the document kit', 'ok');
+    // A brochure PDF also gets its floor plans cut out as their own document, automatically.
+    if (key === 'brochure' && f.type === 'application/pdf') await makePlans(f, 'Brochure saved. ');
+    reload();
   };
   const approve = async (k, on = true) => { setBusy(true); const ok = await approveKit(cid, docKey(k, project), user, on); setBusy(false); if (ok) { reload(); showToast(on ? 'Approved. It can now be sent to clients.' : 'Approval withdrawn.', 'ok'); } else showToast('Could not change the approval', 'err'); };
 
@@ -67,26 +115,20 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
     const keep = (project.media?.links || []).filter(l => !/brochure/i.test(l.label || ''));
     const r = await saveProject(project.id, { media: { ...project.media, links: url ? [...keep, { label: 'Brochure', url }] : keep } });
     if (r.ok) { refreshDB(); reload(); showToast(url ? 'Brochure link saved for this project' : 'Brochure link removed', 'ok'); } else showToast(`Not saved: ${r.error}`, 'err');
+    // A new brochure link also gets its floor plans cut out as their own document.
+    if (r.ok && url) await makePlans(url, 'Link saved. ');
     return r.ok;
   };
   // Management: cut the floor-plan pages out of the uploaded brochure into their own document.
-  const [building, setBuilding] = useState('');
   const buildPlans = async () => {
-    const url = lib.brochure?.url;
+    const url = lib.brochure?.url || lib.brochure?.link;
     if (!url || building) return;
-    try {
-      setBuilding('Reading the brochure…');
-      const { file: pdf, pages } = await buildFloorPlanFile(url, project.name.replace(/[^\w]+/g, '-').replace(/-+$/, ''), (i, n) => setBuilding(`Drawing floor plan ${Math.min(i + 1, n)} of ${n}…`));
-      setBuilding('Saving…');
-      const r = await uploadKitFile(cid, docKey('floorplans', project), pdf, user);
-      if (!r.ok) throw new Error(r.error);
-      reload();
-      showToast(`Floor plans document updated from the brochure (${pages.length} pages)`, 'ok');
-    } catch (e) {
-      showToast(`Not updated: ${e.message || e}`, 'err');
-    } finally {
-      setBuilding('');
-    }
+    await makePlans(url, '');
+  };
+  const buildMap = async () => {
+    const url = lib.brochure?.url || lib.brochure?.link;
+    if (!url || building) return;
+    await makeMap(url);
   };
   const send = async () => {
     if (!picked?.phone || !chosen.length || sending) return;
@@ -97,7 +139,8 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
     const conv = res.conversation;
     const sent = [];
     const gen = chosen.filter(d => d.t === 'gen');
-    const files = chosen.filter(d => lib[d.k]?.url || lib[d.k]?.plans || lib[d.k]?.link);
+    const loc = locationMessage(project); // Address & map: the address and map link as text, the map picture with it
+    const files = chosen.filter(d => lib[d.k]?.url || lib[d.k]?.plans || lib[d.k]?.link || (d.k === 'locmap' && loc));
     let failed = '';
     const total = (gen.length ? 1 : 0) + files.length;
     let last = 0; let n = 0;
@@ -126,7 +169,9 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
       if (await go({ type: 'text', body: text })) gen.forEach(d => sent.push(d.k));
     }
     for (const d of files) {
-      const L = lib[d.k];
+      const L = lib[d.k] || {};
+      // Address & map: one message. With the picture, the text is its caption; without it, the text alone.
+      if (d.k === 'locmap' && !L.url) { if (await go({ type: 'text', body: loc.text })) sent.push(d.k); continue; }
       if (L.link && !L.url) {
         if (await go({ type: 'text', body: `${d.n}: ${absUrl(L.link)}` })) sent.push(d.k);
         continue;
@@ -137,7 +182,7 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
         if (all) sent.push(d.k);
         continue;
       }
-      if (await go({ type: fileKind(L.mime), body: d.n, mediaUrl: absUrl(L.url), mediaMime: L.mime, mediaName: L.name || d.n, mediaSize: L.size })) sent.push(d.k);
+      if (await go({ type: fileKind(L.mime), body: d.k === 'locmap' ? (loc?.text || project.name) : d.n, mediaUrl: absUrl(L.url), mediaMime: L.mime, mediaName: L.name || d.n, mediaSize: L.size })) sent.push(d.k);
     }
     const skipped = chosen.length - gen.length - files.length; // approved templates with no file yet
     if (sent.length) await addShopLog(cid, { propertyId: project.id, unitId: shop.code, kind: 'docs_sent', client, contact: mask(picked.phone), channel: `WhatsApp · ${WA_ACCOUNT_LABEL[conv.account] || conv.account}`, docs: sent }, user);
@@ -164,8 +209,8 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
         <div className="bkd-group" key={g}>
           <h4 className={g === stage ? 'now' : undefined}>{DSTAGE[g]}</h4>
           {DOCS.filter(d => d.stage === g).map(d => {
-            const ok = docReady(d, lib);
-            const [c, t] = docState(d, lib);
+            const ok = docReady(d, lib, project);
+            const [c, t] = docState(d, lib, project);
             const L = lib[d.k];
             return (
               <div key={d.k} className={`bkd-row${ok ? '' : ' off'}`}>
@@ -188,7 +233,8 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
         </div>
       ))}
 
-      {previewDoc && <DocViewer doc={previewDoc} project={project} shop={shop} floorName={floorName} entry={lib[previewDoc.k]} manage={manage} busy={busy} onApprove={(on) => approve(previewDoc.k, on)} onSaveLink={saveBrochure} brochureUrl={lib.brochure?.url || ''} onBuildPlans={buildPlans} building={building} onClose={() => setView(null)} />}
+      {picker && <FloorPlanPicker source={picker.source} kind={picker.kind} project={project} onClose={() => setPicker(null)} onBuild={(blob, pages) => { setPicker(null); if (picker.kind === 'map') makeMap(blob, pages); else makePlans(blob, '', pages); }} />}
+      {previewDoc && <DocViewer doc={previewDoc} project={project} shop={shop} floorName={floorName} entry={lib[previewDoc.k]} manage={manage} busy={busy} onApprove={(on) => approve(previewDoc.k, on)} onSaveLink={saveBrochure} brochureUrl={lib.brochure?.url || lib.brochure?.link || ''} onBuildPlans={buildPlans} onBuildMap={buildMap} building={building} onClose={() => setView(null)} />}
 
       <div className="bkd-send">
         {picked ? (

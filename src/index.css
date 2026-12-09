@@ -3128,6 +3128,11 @@ html, body { overscroll-behavior: none }
   min-width: 0
 }
 
+/* A header with no title (the customers list): its buttons stay on the right */
+.hero.hero-acts-only {
+  justify-content: flex-end
+}
+
 .hero-back {
   display: inline-flex;
   align-items: center;
@@ -14960,3 +14965,7 @@ input[type="time"]::-webkit-calendar-picker-indicator { opacity: .9; cursor: poi
 .mh-tiles3 button.mh-tile { padding: 10px 11px; gap: 2px; border-radius: var(--rad-16, 16px); }
 .mh-tiles3 .mh-lbl { font-size: 11px; line-height: 1.25; min-height: 2.5em; display: flex; align-items: flex-start; }
 .mh-tiles3 .mh-tile b { font-size: 20px; line-height: 1.1; }
+
+/* Management KPI row: three cards */
+.kpi-cards.kpi-3 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.mh-trio.mh-trio-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

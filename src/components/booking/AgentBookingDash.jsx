@@ -1,4 +1,4 @@
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import BkSelect from './BkSelect.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import useNavState from '../../hooks/useNavState.js';

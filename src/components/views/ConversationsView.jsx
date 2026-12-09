@@ -284,7 +284,7 @@ export default function ConversationsView() {
     return (
       <div className="wa-gate">
         <Mi>lock</Mi>
-        <h3>Conversations isn't enabled for your account</h3>
+        <h3>Chats are not enabled for your account</h3>
         <p>Ask an administrator to grant chat access from Chat Settings.</p>
       </div>
     );
@@ -301,7 +301,7 @@ export default function ConversationsView() {
     <div className="wa-wrap bk cvx">
       <div className="wa-bar">
         <div className="wa-bar-l">
-          <h2 className="wa-bar-t">Conversations</h2>
+          <h2 className="wa-bar-t">Chats</h2>
           <span className="wa-bar-sub">WhatsApp · {visibleConvs.length} thread{visibleConvs.length === 1 ? '' : 's'}</span>
         </div>
         <div className="wa-bar-r">

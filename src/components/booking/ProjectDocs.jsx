@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { loadProjectDocLog, DOCS } from '../../lib/shopDocs.js';
 import { canCustomers } from '../../lib/constants.js';

@@ -1,4 +1,4 @@
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 
 // Page controls under a booking table (Overview, Documents); `pg` comes from hooks/usePage.js.
 export default function Pager({ pg }) {

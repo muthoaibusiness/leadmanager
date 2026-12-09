@@ -1,7 +1,7 @@
 // Document kit for the Booking page (migration 0071): the kit list, the company
 // library (one uploaded file per kit item), the per-shop send log, and the
 // documents made on the spot for a shop (quotation, unit sheet).
-import { sbGet, sbUpsert, sbInsert, hasColumn, uploadProjectMedia } from './supabase.js';
+import { SB_URL, SB_KEY, bearer, ensureFreshToken, sbGet, sbUpsert, sbInsert, hasColumn, uploadProjectMedia } from './supabase.js';
 import { taka } from './floorPlan.js';
 
 // type: gen = made for this shop, tpl = a template the company approves,
@@ -11,6 +11,7 @@ export const DOCS = [
   { k: 'unitsheet', n: 'Unit location sheet', stage: 'pre', t: 'gen', d: 'Floor, size, type and price of this shop' },
   { k: 'brochure', n: 'Project brochure', stage: 'pre', t: 'orig', d: 'The project brochure: a link or a PDF' },
   { k: 'floorplans', n: 'Floor plans', stage: 'pre', t: 'tpl', d: 'Floor plans only, one PDF (else the project plan images)' },
+  { k: 'locmap', n: 'Address & map', stage: 'pre', t: 'orig', d: 'The location map picture from the brochure, sent with the address and map link' },
   { k: 'spec', n: 'Specification sheet', stage: 'pre', t: 'tpl', d: 'Structure, lifts, power, fire safety, finishes' },
   { k: 'approval', n: 'Building approval', stage: 'pre', t: 'orig', d: 'Scan of the approval letter and approved drawings' },
   { k: 'land', n: 'Land ownership papers', stage: 'pre', t: 'orig', d: 'Title deed, mutation, khatian, land tax receipt' },
@@ -30,7 +31,7 @@ const NEED = 'Document kit is off. Apply supabase/migrations/0071_shop_docs.sql.
 
 // The brochure and the floor plans belong to a project, not to the company: their library rows are
 // stored under "<key>@<project id>" so two projects never share one file.
-export const PER_PROJECT = ['brochure', 'floorplans'];
+export const PER_PROJECT = ['brochure', 'floorplans', 'locmap'];
 export const docKey = (k, project) => (PER_PROJECT.includes(k) && project?.id ? `${k}@${project.id}` : k);
 // A link kept as a path on this site ("/projects/…pdf") must be a full address before WhatsApp can fetch it.
 export const absUrl = (u) => (!u || /^(https?:|data:|blob:)/i.test(u) ? u : new URL(u, window.location.origin).href);
@@ -95,11 +96,13 @@ export async function addShopLog(cid, row, user) {
 }
 
 // ready = can be sent: made on the spot, uploaded, or an approved template
-export const docReady = (d, lib) => d.t === 'gen' || !!(lib[d.k] && (lib[d.k].url || lib[d.k].approved));
+// Address & map is ready once the project has an address (its text), with or without the map picture.
+export const docReady = (d, lib, project) => d.t === 'gen' || !!(lib[d.k] && (lib[d.k].url || lib[d.k].approved)) || (d.k === 'locmap' && !!locationMessage(project));
 // ready / draft / missing, for the dot beside each item
-export function docState(d, lib) {
+export function docState(d, lib, project) {
   const L = lib[d.k];
   if (d.t === 'gen' || (L && (L.url || L.approved))) return ['ok', 'Ready'];
+  if (d.k === 'locmap' && locationMessage(project)) return ['warn', 'Address only, no map picture yet'];
   return d.t === 'tpl' ? ['warn', 'Draft, needs approval'] : ['miss', 'Upload needed'];
 }
 
@@ -174,23 +177,49 @@ export function previewUrl(url) {
   return m ? `https://drive.google.com/file/d/${m[1]}/preview` : url;
 }
 
+// The brochure's bytes. A file on this project's own storage (or one picked on this
+// device) is read directly. Any other link (the company site, Google Drive) sends no
+// CORS headers, so the browser asks the brochure-fetch function (management only) to
+// read it and hand the PDF back.
+export async function readBrochure(url) {
+  if (/^blob:/i.test(url) || (SB_URL && url.startsWith(SB_URL))) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`the brochure could not be read (HTTP ${res.status})`);
+    return res.blob();
+  }
+  await ensureFreshToken();
+  const res = await fetch(`${SB_URL}/functions/v1/brochure-fetch`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: bearer() }, body: JSON.stringify({ url }),
+  }).catch(() => null);
+  if (!res) throw new Error('the brochure link could not be reached');
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.error || (res.status === 404 ? 'the brochure-fetch function is not deployed yet' : `the brochure could not be read (HTTP ${res.status})`));
+  }
+  return res.blob();
+}
+
 // The floor-plan pages of the brochure PDF, as a PDF of their own. A page counts
 // as a floor plan when its text says "FLOOR PLAN" (Basement Parking Floor Plan,
 // 1st Floor Plan…). Each page is drawn and re-saved as an image page, which keeps
 // the file small enough for WhatsApp. `step(done, total)` reports progress.
-export async function buildFloorPlanFile(brochureUrl, name, step = () => {}) {
-  const res = await fetch(brochureUrl);
-  if (!res.ok) throw new Error(`the brochure could not be read (HTTP ${res.status})`);
+export async function buildFloorPlanFile(brochure, name, step = () => {}, only = null) {
+  // `brochure`: a link / file URL, or the PDF Blob itself. `only`: page numbers picked by hand.
+  const blob = typeof brochure === 'string' ? await readBrochure(brochure) : brochure;
   const { openPdf, renderPdfPage } = await import('./floorPlan.js');
-  const pdf = await openPdf(await res.blob());
+  const pdf = await openPdf(blob);
   try {
     const pages = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const t = await (await pdf.doc.getPage(n)).getTextContent();
-      const head = t.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').slice(0, 120);
-      if (/floor\s+(furniture\s+)?(layout\s+)?plan/i.test(head)) pages.push(n);
+    if (only) {
+      pages.push(...[...new Set(only)].sort((a, b) => a - b).filter((n) => n >= 1 && n <= pdf.numPages));
+    } else {
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const t = await (await pdf.doc.getPage(n)).getTextContent();
+        const head = t.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').slice(0, 120);
+        if (/floor\s+(furniture\s+)?(layout\s+)?plan/i.test(head)) pages.push(n);
+      }
     }
-    if (!pages.length) throw new Error('no floor-plan pages were found in the brochure');
+    if (!pages.length) throw Object.assign(new Error('no floor-plan pages were found in the brochure'), { code: 'NO_PLAN_PAGES' });
     const { jsPDF } = await import('jspdf');
     let out = null;
     for (const [i, n] of pages.entries()) {
@@ -208,4 +237,164 @@ export async function buildFloorPlanFile(brochureUrl, name, step = () => {}) {
   } finally {
     pdf.destroy();
   }
+}
+
+
+// The address (and a map link) a brochure states, read from its text and link annotations.
+// Resolves to { address, map }, both '' when the brochure has none. A brochure of pictures has no text
+// layer, so its pages are read with OCR (tesseract.js, loaded only then). `step(text)` reports progress.
+export async function readBrochureDetails(brochure, step = () => {}) {
+  const blob = typeof brochure === 'string' ? await readBrochure(brochure) : brochure;
+  const { openPdf } = await import('./floorPlan.js');
+  const { addressFromPages, mapLinkFrom } = await import('./brochureAddress.js');
+  const pdf = await openPdf(blob);
+  try {
+    const pages = []; const urls = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.doc.getPage(n);
+      const t = await page.getTextContent();
+      let line = ''; const lines = [];
+      for (const i of t.items) { line += i.str; if (i.hasEOL) { lines.push(line); line = ''; } else if (i.str && !/\s$/.test(i.str)) line += ' '; }
+      if (line) lines.push(line);
+      pages.push(lines.join('\n'));
+      (await page.getAnnotations().catch(() => [])).forEach((a) => { if (a.url) urls.push(a.url); });
+    }
+    let address = addressFromPages(pages, true);
+    // OCR the pages that have no text. The "Project at a glance" page is near the front and the contact
+    // page at the back, so those are tried first; the search stops at the first labelled address.
+    if (!address) {
+      const blank = [];
+      pages.forEach((t, i) => { if (t.replace(/\s/g, '').length < 40) blank.push(i + 1); });
+      const todo = [...blank.filter((n) => n <= 12).slice(0, 10), ...blank.filter((n) => n > 12).slice(-4).reverse()];
+      if (todo.length) {
+        const { createWorker } = await import('tesseract.js');
+        const { renderPdfPage } = await import('./floorPlan.js');
+        const w = await createWorker('eng');
+        try {
+          for (const [k, n] of todo.entries()) {
+            step(`Reading the brochure for the address (${k + 1} of ${todo.length})…`);
+            const c = await renderPdfPage(pdf.doc, n, 1800);
+            pages[n - 1] = (await w.recognize(c)).data.text || '';
+            c.width = c.height = 0;
+            address = addressFromPages(pages, true);
+            if (address) break;
+          }
+        } finally { await w.terminate().catch(() => {}); }
+      }
+    }
+    if (!address) address = addressFromPages(pages);
+    return { address, map: mapLinkFrom(pages, urls) };
+  } finally {
+    pdf.destroy();
+  }
+}
+
+// The brochure page that shows the project's location map, as a picture of its own. A page counts
+// as the map when its heading says "map" ("Location Map", "Site Map"). `only`: the page picked by hand
+// (a brochure of pictures has no text to find it by: code NO_MAP_PAGE, and the manager picks it).
+export async function buildMapFile(brochure, name, only = null) {
+  const blob = typeof brochure === 'string' ? await readBrochure(brochure) : brochure;
+  const { openPdf, renderPdfPage } = await import('./floorPlan.js');
+  const pdf = await openPdf(blob);
+  try {
+    let page = Array.isArray(only) && only.length ? only[0] : 0;
+    if (!page) {
+      for (let n = 1; n <= pdf.numPages && !page; n++) {
+        const t = await (await pdf.doc.getPage(n)).getTextContent();
+        const head = t.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').slice(0, 120);
+        if (/\bmap\b/i.test(head)) page = n;
+      }
+    }
+    if (!page || page < 1 || page > pdf.numPages) throw Object.assign(new Error('no map page was found in the brochure'), { code: 'NO_MAP_PAGE' });
+    const c = await renderPdfPage(pdf.doc, page, 2000);
+    const blobOut = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88));
+    c.width = c.height = 0;
+    return { file: new File([blobOut], name + '-Map.jpg', { type: 'image/jpeg' }), page };
+  } finally {
+    pdf.destroy();
+  }
+}
+
+// The location map as the project's "Address & map" document. Resolves to the page used.
+export async function buildProjectMap(cid, project, brochure, user, only = null) {
+  const name = String(project.name || 'Project').replace(/[^\w]+/g, '-').replace(/-+$/, '');
+  const { file, page } = await buildMapFile(brochure, name, only);
+  const r = await uploadKitFile(cid, docKey('locmap', project), file, user);
+  if (!r.ok) throw new Error(r.error);
+  return page;
+}
+
+// Put what the brochure says into the project, never over what a person already typed: the
+// address only when the project has none, the map link only when it has no Map / Location link.
+// Resolves to the list of things saved ("address", "map link"), [] when nothing was added.
+export async function applyBrochureDetails(project, details, save) {
+  const patch = {}; const done = [];
+  if (details.address && !String(project.address || '').trim()) { patch.address = details.address; done.push('address'); }
+  const links = project.media?.links || [];
+  if (details.map && !links.some((l) => /\b(map|location)\b/i.test(l.label || ''))) {
+    patch.media = { ...project.media, links: [...links, { label: 'Map', url: details.map }] }; done.push('map link');
+  }
+  if (!done.length) return [];
+  const r = await save(project.id, patch);
+  return r.ok ? done : [];
+}
+
+// A project's floor plans as their own document, cut out of its brochure PDF and saved
+// as the project's "Floor plans" file. Resolves to the number of plan pages; throws a
+// readable Error when the brochure cannot be read or has no floor-plan pages.
+export async function buildProjectFloorPlans(cid, project, brochure, user, step, only = null) {
+  const name = String(project.name || 'Project').replace(/[^\w]+/g, '-').replace(/-+$/, '');
+  const { file, pages } = await buildFloorPlanFile(brochure, name, step, only);
+  const r = await uploadKitFile(cid, docKey('floorplans', project), file, user);
+  if (!r.ok) throw new Error(r.error);
+  return pages.length;
+}
+
+// Management: for every project that has an uploaded brochure PDF and no floor-plans
+// file yet, build that file from the brochure. `onStep(text)` reports progress.
+// Resolves to { made: [names], none: [names], failed: [{ name, error }], skipped: n }.
+export async function backfillFloorPlans(cid, projects, user, onStep = () => {}, save = null) {
+  const { lib, missing } = await loadShopDocs(cid, null, null);
+  const out = { made: [], none: [], failed: [], skipped: 0, addresses: [] };
+  if (missing) throw new Error('The document kit is not set up (migration 0071).');
+  // A project with a brochure and no address gets the address (and map link) the brochure states.
+  if (save) {
+    for (const p of projects) {
+      if (String(p.address || '').trim()) continue;
+      const b = lib[docKey('brochure', p)];
+      const src = b?.url && /pdf/i.test(b.mime || b.url) ? absUrl(b.url) : brochureLink(p);
+      if (!src) continue;
+      onStep(`${p.name} address…`);
+      try { if ((await applyBrochureDetails(p, await readBrochureDetails(src, onStep), save)).length) out.addresses.push(p.name); } catch { /* unreadable brochure: floor plans report it below */ }
+    }
+  }
+  const todo = projects.filter((p) => {
+    const b = lib[docKey('brochure', p)];
+    if (!(b?.url && /pdf/i.test(b.mime || b.url)) && !brochureLink(p)) return false;
+    if (lib[docKey('floorplans', p)]?.url) { out.skipped++; return false; }
+    return true;
+  });
+  for (const [i, p] of todo.entries()) {
+    onStep(`${p.name} (${i + 1} of ${todo.length})…`);
+    try {
+      const f = lib[docKey('brochure', p)];
+      await buildProjectFloorPlans(cid, p, f?.url ? absUrl(f.url) : brochureLink(p), user);
+      out.made.push(p.name);
+    } catch (e) {
+      const msg = e.message || String(e);
+      if (e.code === 'NO_PLAN_PAGES') out.none.push(p.name); else out.failed.push({ name: p.name, error: msg });
+    }
+  }
+  return out;
+}
+
+// The project's location as one WhatsApp message: name, address and a map link. The link is the
+// one saved on the project (a link labelled "Map" or "Location"); with none, a Google Maps search
+// for the address, which WhatsApp shows as a map card. null when the project has no address.
+export function locationMessage(project) {
+  const address = String(project?.address || '').replace(/\s+/g, ' ').trim();
+  if (!address) return null;
+  const saved = ((project?.media?.links || []).find((l) => /\b(map|location)\b/i.test(l.label || '')) || {}).url || '';
+  const link = saved || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.name || ''} ${address}`.trim())}`;
+  return { link, text: `📍 ${project.name}\n${address}\n\nMap: ${link}` };
 }

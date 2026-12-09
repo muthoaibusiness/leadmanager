@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import { byCode, taka } from '../../lib/floorPlan.js';
 import { textFloor, floorCode, shortCode, shopLabel, codeKey } from '../../lib/floorText.js';

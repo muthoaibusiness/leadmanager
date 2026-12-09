@@ -65,9 +65,14 @@ export const initialFeatures = (u) => {
 // Booking data: who sees customers and prices, and who changes a unit's status.
 export const canCustomers = (user) => canSee(user, 'data_customers');
 export const canPrices = (user) => canSee(user, 'data_prices');
+// A closed deal's value is for the people who manage the book: an Agent (and an Executive or Meeting Agent,
+// who work as one) never sees it, in the lead panel, its timeline or the pipeline.
+export const canSeeDealValue = (user) => effectiveRole(user) !== ROLES.AGENT;
+// "Deal WON — BDT 59.9L · …" without the amount, for the timeline an Agent reads.
+export const maskDealValue = (text) => String(text || '').replace(/ — BDT [\d.,]+ ?(?:Cr|L|K|M)?/g, '');
 export const canUnitStatus = (user) => canSee(user, 'data_status');
 export const FEATURE_LABELS = {
-  dashboard: 'Home', leads: 'Leads', add_customer: 'Add Customer', conversations: 'Conversations', calendar: 'Calendar', meeting: 'Meeting', pipeline: 'Pipeline', properties: 'Projects', booking: 'Booking',
+  dashboard: 'Home', leads: 'Leads', add_customer: 'Add Customer', conversations: 'Chats', calendar: 'Calendar', meeting: 'Meeting', pipeline: 'Pipeline', properties: 'Projects', booking: 'Booking',
   reports: 'Reports', agentperf: 'Performance', perfreports: 'Performance Reports', fbleads: 'Facebook Leads', requests: 'Requests', inventory: 'Inventory', finance_approve: 'Manage all budgets', team: 'Team',
   accounts: 'Users & Accounts', relay: 'WhatsApp Relay', aitrainer: 'AI Trainer', metacapi: 'Meta CAPI', publicproject: 'Public Project', self_forward: 'Self-forward leads',
   data_customers: 'Customer data', data_prices: 'Pricing data', data_status: 'Unit status changes',

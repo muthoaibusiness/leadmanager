@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { setUnitStatus } from '../../lib/projects.js';
 import { createHoldRequest } from '../../lib/db.js';
@@ -41,7 +41,8 @@ export default function BookPanel({ project, shop, client, onDone }) {
           <Mi>{shop.status === 'hold' ? 'hourglass_top' : shop.look?.color ? 'real_estate_agent' : 'verified'}</Mi>
           <div>
             <b>{shop.look?.label || (shop.status === 'hold' ? 'On hold' : 'Sold')}</b>
-            <span>{!canCustomers(user) ? 'Customer details are hidden for your account' : rows.length ? (sold ? 'Sold to' : 'Held for') + ' ' + (shop.clientName || 'a customer') : 'No customer recorded'}</span>
+            {/* the customer's name is in the list below, not repeated in the banner */}
+            {!canCustomers(user) ? <span>Customer details are hidden for your account</span> : !rows.length ? <span>No customer recorded</span> : null}
           </div>
         </div>
         {rows.length > 0 && (

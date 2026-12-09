@@ -332,7 +332,7 @@ export default function EditProjectModal() {
 
             {step === 4 && (
               <>
-                <p className="bk-hint">What agents send a client from Conversations, for leads tagged with this project. A slot left empty uses the WhatsApp bot's file for this project, if it has one.</p>
+                <p className="bk-hint">What agents send a client from Chats, for leads tagged with this project. A slot left empty uses the WhatsApp bot's file for this project, if it has one.</p>
                 {SEND_KINDS.map(k => {
                   const saved = f.send[k.key], fresh = sendNew[k.key] || [];
                   return (

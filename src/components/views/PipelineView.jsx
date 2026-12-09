@@ -6,6 +6,7 @@ import {
   addStage, renameStage, deleteStage,
 } from '../../lib/db.js';
 import { fmtD, fmtBDT, scoreLead, scoreLabel } from '../../lib/helpers.js';
+import { canSeeDealValue } from '../../lib/constants.js';
 import { successRate } from '../../lib/successRate.js';
 import { TickGauge } from '../SuccessGauge.jsx';
 import useActWindow from '../../hooks/useActWindow.js';
@@ -106,10 +107,10 @@ export default function PipelineView() {
           <div className="pks-num">{inProgress}</div>
           <div className="pks-stat-ft"><span className="pks-lbl">Deals in progress</span><Mi>arrow_forward</Mi></div>
         </button>
-        <button className="pks-stat" onClick={() => nav('leads')}>
+        {canSeeDealValue(user) && <button className="pks-stat" onClick={() => nav('leads')}>
           <div className="pks-num">{fmtBDT(pipelineValue)}</div>
           <div className="pks-stat-ft"><span className="pks-lbl">Pipeline value</span><Mi>arrow_forward</Mi></div>
-        </button>
+        </button>}
       </div>
 
       {demandTop.length > 0 && (
@@ -160,7 +161,7 @@ export default function PipelineView() {
                   <div className="pk-desc">{l.dealProjectName || l.propertyInterest || l.company || '—'}</div>
                   <div className="pk-card-ft">
                     <span className="pk-chip"><Mi>event</Mi>{fmtD(l.updatedAt)}</span>
-                    {dealVal > 0 && <span className="pk-mx"><Mi>payments</Mi>{fmtBDT(dealVal)}</span>}
+                    {dealVal > 0 && canSeeDealValue(user) && <span className="pk-mx"><Mi>payments</Mi>{fmtBDT(dealVal)}</span>}
                     <span className="pk-mx" style={{ marginLeft: 'auto' }} title={`${msgCount} activities`}><Mi>chat_bubble</Mi>{msgCount}</span>
                     <span className="pk-mx" title={`${matCount} materials sent`}><Mi>attach_file</Mi>{matCount}</span>
                   </div>

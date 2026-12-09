@@ -1,4 +1,4 @@
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { takaShort, stackOf } from '../../lib/floorText.js';
 import ShopCard from './ShopCard.jsx';
 

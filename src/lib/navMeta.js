@@ -2,7 +2,7 @@
 // bottom bar (BottomNav.jsx) so both always name a page the same way.
 export const NAV_META = {
   dashboard: { ico: 'home', lbl: 'Home' },
-  conversations: { ico: 'forum', lbl: 'Conversations' },
+  conversations: { ico: 'forum', lbl: 'Chats' },
   calendar: { ico: 'calendar_month', lbl: 'Calendar' },
   leads: { ico: 'person_search', lbl: 'Leads' },
   pipeline: { ico: 'view_kanban', lbl: 'Pipeline' },

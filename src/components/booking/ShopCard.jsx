@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import useNavState from '../../hooks/useNavState.js';
 import useShopDocs from '../../hooks/useShopDocs.js';
 import { STATUS, taka } from '../../lib/floorPlan.js';
@@ -24,7 +24,7 @@ export default function ShopCard({ project, plan, shop, onClose, bare = false, o
   const [tab, setTab] = useNavState('booking.tab', 'book');
   const store = useShopDocs(project.id, shop.code, project);
   const open = shop.status === 'available';
-  const ready = store.loaded && !store.missing ? `${DOCS.filter(d => docReady(d, store.lib)).length}/${DOCS.length}` : '';
+  const ready = store.loaded && !store.missing ? `${DOCS.filter(d => docReady(d, store.lib, project)).length}/${DOCS.length}` : '';
   const tabs = [['docs', 'Documents', ready], ['book', open ? 'Book' : 'Details', ''], ['hist', 'History', store.log.length ? String(store.log.length) : '']];
   const facts = [shop.size ? `${shop.size.toLocaleString('en-IN')} sq ft` : '', shop.beds ? `${shop.beds} bed${shop.beds > 1 ? 's' : ''}` : '', shop.baths ? `${shop.baths} bath${shop.baths > 1 ? 's' : ''}` : '', shop.type, shop.ownership].filter(Boolean);
 

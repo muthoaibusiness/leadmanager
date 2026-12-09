@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Mi from '../Mi.jsx';
+import Mi from './Ic.jsx';
 import { docFile, kitDoc, genDoc, previewUrl, brochureLink } from '../../lib/shopDocs.js';
 
 // The popup a document's view button opens (as on the Citizen Avenue page):
 // the document on a white sheet, with Close, Download and, for a template that
 // has no uploaded file, Approve for clients / Withdraw approval (management).
 // An uploaded PDF or image is shown as it is, with Open in a new tab.
-export default function DocViewer({ doc, project, shop, floorName, entry, manage, busy, onApprove, onSaveLink, brochureUrl, onBuildPlans, building, onClose }) {
+export default function DocViewer({ doc, project, shop, floorName, entry, manage, busy, onApprove, onSaveLink, brochureUrl, onBuildPlans, onBuildMap, building, onClose }) {
   const [link, setLink] = useState(brochureLink(project));
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -57,6 +57,14 @@ export default function DocViewer({ doc, project, shop, floorName, entry, manage
             <span className="bk-cap">{entry?.url ? 'This document is an uploaded file.' : 'This document shows the plan images saved on the project.'} Rebuild it from the floor-plan pages of the uploaded brochure.</span>
             <div className="bkd-linkrow">
               <button type="button" className="bk-btn" disabled={!!building} onClick={onBuildPlans}>{building || (entry?.url ? 'Update from the brochure' : 'Create from the brochure')}</button>
+            </div>
+          </div>
+        )}
+        {doc.k === 'locmap' && manage && brochureUrl && (
+          <div className="bkd-linkbar">
+            <span className="bk-cap">{entry?.url ? 'This is a picture saved from the brochure.' : 'No map picture yet.'} It is sent with the address and the map link. Take it from the brochure page that shows the location map.</span>
+            <div className="bkd-linkrow">
+              <button type="button" className="bk-btn" disabled={!!building} onClick={onBuildMap}>{building || (entry?.url ? 'Update from the brochure' : 'Create from the brochure')}</button>
             </div>
           </div>
         )}

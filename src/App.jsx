@@ -41,7 +41,6 @@ import useProjectNav from './hooks/useProjectNav.js';
 
 import { migrateProjects, projectInventory, planProjects } from './lib/projects.js';
 import './components/project/AvailableUnitsTab.css';
-import GlobalLoadingBar from './components/GlobalLoadingBar.jsx';
 
 // ── Code-split pages and overlays ───────────────────────────────────────────
 // The entry chunk is the shell. Pages load when first shown; modals, the lead
@@ -316,6 +315,7 @@ function PageHero() {
   // Every dashboard now has its own greeting header — skip the generic hero.
   if (view === 'dashboard') return null;
   if (view === 'conversations') return null; // chat ships its own compact bar
+  if (view === 'booking') return null; // the header's breadcrumb already names the page
   // Phones: the Projects pages' own header replaces the hero. Prospects keeps
   // its hero actions (Add Customer, Import) under its own header; the title
   // and subtitle give way to that header.
@@ -411,9 +411,12 @@ function PageHero() {
     );
   }
 
+  // The customers list: the header's breadcrumb already names the page, so the title and its count give way
+  // to the buttons. A drill-down (an agent's or a team's customers) keeps its title: it says whose they are.
+  const bareLeads = view === 'leads' && !drilled;
   return (
-    <div className={`hero${view === 'pipeline' ? ' hero-compact' : ''}${phoneLeads || phoneSub ? ' hero-acts-only' : ''}`}>
-      {!phoneLeads && !phoneSub && <div className="hero-main">
+    <div className={`hero${view === 'pipeline' ? ' hero-compact' : ''}${phoneLeads || phoneSub || bareLeads ? ' hero-acts-only' : ''}`}>
+      {!phoneLeads && !phoneSub && !bareLeads && <div className="hero-main">
         <h1 className="hero-title">{title}</h1>
         {sub && <div className="hero-sub">{sub}</div>}
       </div>}
@@ -870,8 +873,6 @@ export default function App() {
 
   return (
     <>
-      {/* Speaks for every fetch in the app — see GlobalLoadingBar / netActivity. */}
-      <GlobalLoadingBar />
       {loadVisible && <LoadingScreen visible={loading} />}
       {!user && !loading && !showLogin && <Suspense fallback={null}><LandingPage onEnter={() => setShowLogin(true)} /></Suspense>}
       {!user && !loading && showLogin && <LoginPage onLogin={enterApp} onBack={() => setShowLogin(false)} initialError={linkError} />}
