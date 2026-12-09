@@ -4,8 +4,8 @@ import Mi from '../Mi.jsx';
 import Avatar from '../Avatar.jsx';
 import BkSelect from '../booking/BkSelect.jsx';
 import { useApp } from '../../context/AppContext.jsx';
-import { getDB, addNotifs, unassignDeletedUser } from '../../lib/db.js';
-import { createAccount, deleteAccount } from '../../lib/accessAdmin.js';
+import { getDB, unassignDeletedUser } from '../../lib/db.js';
+import { deleteAccount } from '../../lib/accessAdmin.js';
 import { rlabel } from '../../lib/helpers.js';
 import { ROLES, canSee } from '../../lib/constants.js';
 import { useProjectToast } from '../project/projectToast.js';
@@ -20,17 +20,9 @@ import './AccountsView.css';
 
 // Users & Accounts: one Management page for the whole company roster, in the Booking page's look
 // (see the .bk tokens in booking/ShopBooking.css). Every person is a row in one table; View opens
-// their card (team stats, team mates); bulk create sits above the table. Access is the second tab.
+// their card (team stats, team mates). Access is the second tab.
 
-const ROLE_OPTS = [
-  { v: ROLES.AGENT, l: 'Agent' },
-  { v: ROLES.MA, l: 'Meeting Agent' },
-  { v: ROLES.TL, l: 'Team Lead' },
-  { v: ROLES.MGMT, l: 'Management' },
-];
-const ROLE_FILTER_OPTS = [...ROLE_OPTS, { v: ROLES.EXEC, l: 'Executive' }];
 const SIZES = [10, 25, 50];
-const blankRow = () => ({ name: '', email: '', phone: '', role: ROLES.AGENT, password: '', teamId: '' });
 // Role pill, one colour per role; Management carries the bolt.
 const ROLE_TONE = { MANAGEMENT: 'mgmt', TEAM_LEAD: 'tl', AGENT: 'agent', MEETING_AGENT: 'agent', EXECUTIVE: 'exec' };
 const RoleBadge = ({ role }) => (
@@ -41,36 +33,15 @@ const RoleBadge = ({ role }) => (
 );
 // "1 account" / "3 accounts", never "account(s)".
 const nAccounts = (n) => `${n} account${n === 1 ? '' : 's'}`;
-const nRows = (n) => `${n} row${n === 1 ? '' : 's'}`;
 // Team Lead first, then Agent, Executive, Management, so a team reads top-down when sorted by team.
 const ROLE_ORDER = { TEAM_LEAD: 0, AGENT: 1, MEETING_AGENT: 1, EXECUTIVE: 2, MANAGEMENT: 3 };
 const toggleIn = (set, id) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n; };
 
-// Roster orders. 'team' is the default: teams A–Z, each read top-down by ROLE_ORDER.
-const SORT_OPTS = [
-  { value: 'team', label: 'Team' },
-  { value: 'name', label: 'Name (A–Z)' },
-  { value: 'name-desc', label: 'Name (Z–A)' },
-  { value: 'role', label: 'Role' },
-];
-const SENIORITY = { MANAGEMENT: 0, TEAM_LEAD: 1, AGENT: 2, MEETING_AGENT: 2, EXECUTIVE: 3 };
+// The roster is ordered by team: teams A–Z, each read top-down by ROLE_ORDER.
 const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
 
-// Export: the filtered roster, every page. Passwords are never exported.
-const EXPORT_COLS = [['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['role', 'Role'], ['team', 'Team'], ['status', 'Status']];
-// Quoted CSV cell. A leading = + - @ would run as a formula in Excel, so it gets a ' prefix.
-const csvCell = (v) => {
-  const s = String(v ?? '');
-  return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;
-};
-const download = (text, type, name) => {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-
 export default function AccountsView() {
-  const { user, dbVersion, refreshDB, showToast, openModal, setCreateUserRoles, modal, panLead, setEditUser, setDeleteUserId } = useApp();
+  const { user, dbVersion, refreshDB, openModal, setCreateUserRoles, modal, panLead, setEditUser, setDeleteUserId } = useApp();
   const db = getDB();
   const openLeads = useOpenUserLeads();
   // company sandbox: a Management admin only ever sees/manages their own company
@@ -83,15 +54,7 @@ export default function AccountsView() {
   // A Team Lead heads a team; everyone else is stamped with one.
   const teamOf = (u) => (u.role === ROLES.TL ? teamByLead[u.id] : teamById[u.teamId]) || null;
 
-  const [rows, setRows] = useState(() => [blankRow(), blankRow(), blankRow()]);
-  const [result, setResult] = useState(null);     // { created, errors }
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [paste, setPaste] = useState('');
   const [q, setQ] = useNavState('accounts.q', '');
-  const [roleFilter, setRoleFilter] = useNavState('accounts.role', 'ALL');
-  const [teamFilter, setTeamFilter] = useNavState('accounts.team', 'ALL');
-  const [sort, setSort] = useNavState('accounts.sort', 'team');
   const [selected, setSelected] = useState(() => new Set());
   const [page, setPage] = useNavState('accounts.page', 0);
   const [size, setSize] = useNavState('accounts.size', 10);
@@ -137,89 +100,22 @@ export default function AccountsView() {
   const leadCounts = useLeadCounts(teamQ);
   const num = (k) => (leadCounts[k] == null ? '—' : leadCounts[k]);
 
-  // ── bulk-create row editing ──
-  const setRow = (i, k, v) => setRows(rs => rs.map((r, idx) => idx === i ? { ...r, [k]: v } : r));
-  const addRow = () => setRows(rs => [...rs, blankRow()]);
-  const addFive = () => setRows(rs => [...rs, ...Array.from({ length: 5 }, blankRow)]);
-  const delRow = (i) => setRows(rs => rs.length > 1 ? rs.filter((_, idx) => idx !== i) : [blankRow()]);
 
-  const needsTeam = (role) => role === ROLES.AGENT;
 
-  // ── paste parser: name, email, phone, role ──
-  const applyPaste = () => {
-    const parsed = paste.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
-      const [name = '', email = '', phone = '', roleRaw = ''] = line.split(/[,\t]/).map(s => s.trim());
-      const rl = roleRaw.toLowerCase();
-      // initial / meeting / agent (or blank) all mean Agent now.
-      let role = ROLES.AGENT;
-      if (rl.startsWith('team') || rl === 'tl') role = ROLES.TL;
-      else if (rl.startsWith('manage') || rl === 'mgmt') role = ROLES.MGMT;
-      return { ...blankRow(), name, email, phone, role };
-    });
-    if (parsed.length) { setRows(parsed); setPasteOpen(false); setPaste(''); showToast(`${parsed.length} rows loaded`, 'ok'); }
-  };
 
-  // ── create all ──
-  // Create all reports through goey-toast (top centre), like the Projects tab.
-  const createAll = async () => {
-    const filled = rows.filter(r => r.name.trim() || r.email.trim());
-    if (!filled.length) { toast.warning('Add at least one account', 'Enter a name and email in any row.'); return; }
-    // One access-admin create per row, in order; the server checks the email
-    // across every tenant and the role against the caller. Each row needs its
-    // own password (10+ characters): there is no shared default any more.
-    const res = { created: [], errors: [] };
-    for (const [i, r] of filled.entries()) {
-      const name = r.name.trim(); const email = r.email.trim();
-      const out = await createAccount({ name, email, phone: r.phone.trim(), role: r.role, password: r.password, teamId: r.teamId || undefined });
-      if (out.ok) res.created.push({ id: out.user.id, name, email, pass: r.password, role: r.role, roleLabel: rlabel(r.role) });
-      else res.errors.push({ line: i + 1, name: name || email || `(row ${i + 1})`, reason: out.error });
-    }
-    setResult(res);
-    if (res.created.length) {
-      // notify management + relevant TLs
-      const newDb = getDB();
-      const mgmtIds = newDb.users.filter(u => u.role === ROLES.MGMT && u.id !== user.id).map(u => u.id);
-      addNotifs(mgmtIds.map(uid => ({ userId: uid, type: 'NEW_USER', message: `${res.created.length} new account(s) created`, leadId: null })), user);
-      setRows([blankRow(), blankRow(), blankRow()]);
-      refreshDB();
-      toast.success(
-        `${nAccounts(res.created.length)} created`,
-        res.errors.length
-          ? `${nRows(res.errors.length)} skipped — see the list below.`
-          : 'Their login details are listed below.',
-      );
-    } else {
-      toast.error('No accounts created', 'Fix the rows listed below and try again.');
-    }
-  };
 
-  const copyCreds = () => {
-    if (!result?.created?.length) return;
-    const txt = result.created.map(c => `${c.name}\t${c.email}\t${c.pass}\t${c.roleLabel}`).join('\n');
-    navigator.clipboard?.writeText(txt);
-    showToast('Credentials copied', 'ok');
-  };
 
   // ── roster ──
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
     return coUsers
-      .filter(u => roleFilter === 'ALL' || u.role === roleFilter)
-      .filter(u => {
-        if (teamFilter === 'ALL') return true;
-        const t = teamOf(u);
-        return teamFilter === 'NONE' ? !t : t?.id === teamFilter;
-      })
       .filter(u => !term || (u.name || '').toLowerCase().includes(term) || (u.email || '').toLowerCase().includes(term) || (u.phone || '').includes(term))
       .sort((a, b) => {
-        if (sort === 'name') return byName(a, b);
-        if (sort === 'name-desc') return byName(b, a);
-        if (sort === 'role') return (SENIORITY[a.role] ?? 9) - (SENIORITY[b.role] ?? 9) || byName(a, b);
         const ta = teamOf(a)?.name, tb = teamOf(b)?.name;
         if (ta !== tb) return !ta ? 1 : !tb ? -1 : ta.localeCompare(tb);
         return (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || byName(a, b);
       });
-  }, [dbVersion, q, roleFilter, teamFilter, sort]); // eslint-disable-line react-hooks/exhaustive-deps -- coUsers is re-derived from db each render; dbVersion tracks it
+  }, [dbVersion, q]); // eslint-disable-line react-hooks/exhaustive-deps -- coUsers is re-derived from db each render; dbVersion tracks it
 
   const pages = Math.max(1, Math.ceil(list.length / size));
   const curPage = Math.min(page, pages - 1);
@@ -231,20 +127,9 @@ export default function AccountsView() {
   const allOn = selectable.length > 0 && selectable.every(u => selected.has(u.id));
   const toggleAll = () => setSelected(allOn ? new Set() : new Set(selectable.map(u => u.id)));
   const toggleOne = (id) => setSelected(s => toggleIn(s, id));
-  const filtered = !!(q.trim() || roleFilter !== 'ALL' || teamFilter !== 'ALL');
-  const clearFilters = () => { setQ(''); setRoleFilter('ALL'); setTeamFilter('ALL'); setPage(0); };
+  const filtered = !!q.trim();
+  const clearFilters = () => { setQ(''); setPage(0); };
 
-  const exportAs = (kind) => {
-    const out = list.map(u => ({
-      name: u.name || '', email: u.email || '', phone: u.phone || '', role: rlabel(u.role),
-      team: teamOf(u)?.name || '', status: u.isActive === false ? 'Inactive' : 'Active',
-    }));
-    const name = `users-${new Date().toLocaleDateString('en-CA')}.${kind}`;   // en-CA: local YYYY-MM-DD
-    if (kind === 'json') { download(JSON.stringify(out, null, 2), 'application/json', name); return; }
-    const lines = [EXPORT_COLS.map(([, l]) => l), ...out.map(r => EXPORT_COLS.map(([k]) => r[k]))];
-    // BOM: Excel then reads the file as UTF-8 (Bangla names stay intact).
-    download('﻿' + lines.map(l => l.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8', name);
-  };
 
   // One access-admin call per account; the toast counts what the server
   // actually removed and names the first refusal.
@@ -369,17 +254,6 @@ export default function AccountsView() {
             <input value={q} onChange={e => setF(setQ)(e.target.value)} placeholder="Search name, email or phone" aria-label="Search users" />
             {q && <button type="button" className="bk-close" aria-label="Clear search" onClick={() => setF(setQ)('')}><Mi>close</Mi></button>}
           </label>
-          <div className="rqx-chips" role="group" aria-label="Role">
-            <button type="button" className="bk-chip" aria-pressed={roleFilter === 'ALL'} onClick={() => setF(setRoleFilter)('ALL')}>All<i>{counts.total}</i></button>
-            {ROLE_FILTER_OPTS.map(o => (
-              <button key={o.v} type="button" className="bk-chip" aria-pressed={roleFilter === o.v} onClick={() => setF(setRoleFilter)(o.v)}>{o.l}<i>{counts[o.v] || 0}</i></button>
-            ))}
-          </div>
-          <div className="rqx-sels">
-            <BkSelect label="Team" value={teamFilter} onChange={setF(setTeamFilter)}
-              options={[{ value: 'ALL', label: 'All teams' }, ...teams.map(t => ({ value: t.id, label: t.name })), { value: 'NONE', label: 'No team' }]} />
-            <BkSelect label="Sort by" value={sort} onChange={setF(setSort)} align="right" options={SORT_OPTS} />
-          </div>
         </div>
 
         <div className="acx-acts">
@@ -389,84 +263,12 @@ export default function AccountsView() {
               <span>{selected.size} selected</span>
               <button type="button" className="bk-btn acx-danger" onClick={removeSelected}><Mi>delete</Mi>Remove</button>
             </div>
-          ) : <span className="bk-cap">{filtered ? `${list.length} of ${counts.total} accounts` : nAccounts(counts.total)}</span>}
+          ) : <span />}
           <div className="acx-acts-r">
-            <button type="button" className="bk-btn" disabled={!list.length} onClick={() => exportAs('csv')}><Mi>download</Mi>CSV</button>
-            <button type="button" className="bk-btn" disabled={!list.length} onClick={() => exportAs('json')}><Mi>data_object</Mi>JSON</button>
-            <button type="button" className="bk-btn" aria-pressed={bulkOpen} onClick={() => setBulkOpen(o => !o)}><Mi>group_add</Mi>Bulk add</button>
             <button type="button" className="bk-btn primary" onClick={() => { setCreateUserRoles([ROLES.TL]); openModal('create-user'); }}><Mi>add</Mi>Add user</button>
           </div>
         </div>
 
-        {bulkOpen && (
-          <section className="rqi-card acx-bulk" aria-label="Create multiple accounts">
-            <header>
-              <div><h3>Create multiple accounts</h3><span className="bk-cap">One row per person, or paste a list. Each password needs 10 characters or more.</span></div>
-              <button type="button" className="bk-btn" onClick={() => setPasteOpen(o => !o)}><Mi>content_paste</Mi>Paste list</button>
-            </header>
-
-            {pasteOpen && (
-              <div className="acx-paste">
-                <span className="bk-hint">One per line: <code>Name, Email, Phone, Role</code>. Role is agent, team lead or management (blank = agent).</span>
-                <textarea value={paste} onChange={e => setPaste(e.target.value)} rows={5}
-                  placeholder={'Masud Rahman, masud@company.com, +8801711000000, agent\nNadia Karim, nadia@company.com, +8801822000000, team lead'} />
-                <div className="pw-acts">
-                  <button type="button" className="bk-btn" onClick={() => { setPasteOpen(false); setPaste(''); }}>Cancel</button>
-                  <button type="button" className="bk-btn primary" onClick={applyPaste}><Mi>playlist_add</Mi>Load rows</button>
-                </div>
-              </div>
-            )}
-
-            <div className="acx-rows">
-              {rows.map((r, i) => (
-                <div className="acx-row" key={i}>
-                  <span className="acx-idx">{i + 1}</span>
-                  <label className="pw-f"><span className="bk-cap">Full name</span><input value={r.name} onChange={e => setRow(i, 'name', e.target.value)} placeholder="e.g. Masud Rahman" /></label>
-                  <label className="pw-f"><span className="bk-cap">Email</span><input value={r.email} onChange={e => setRow(i, 'email', e.target.value)} placeholder="user@company.com" /></label>
-                  <label className="pw-f"><span className="bk-cap">Phone</span><input value={r.phone} onChange={e => setRow(i, 'phone', e.target.value)} placeholder="+880…" /></label>
-                  <div className="pw-f"><span className="bk-cap">Role</span>
-                    <BkSelect label="Role" value={r.role} onChange={v => setRow(i, 'role', v)} options={ROLE_OPTS.map(o => ({ value: o.v, label: o.l }))} /></div>
-                  <div className="pw-f"><span className="bk-cap">Team</span>
-                    {needsTeam(r.role)
-                      ? <BkSelect label="Team" value={r.teamId} onChange={v => setRow(i, 'teamId', v)} options={[{ value: '', label: 'Owner team' }, ...teams.map(t => ({ value: t.id, label: t.name }))]} />
-                      : <span className="acx-na">Not needed</span>}</div>
-                  <label className="pw-f"><span className="bk-cap">Password</span><input value={r.password} onChange={e => setRow(i, 'password', e.target.value)} placeholder="10+ characters" /></label>
-                  <button type="button" className="bk-close" onClick={() => delRow(i)} title="Remove row" aria-label={`Remove row ${i + 1}`}><Mi>close</Mi></button>
-                </div>
-              ))}
-            </div>
-
-            <div className="acx-bulk-ft">
-              <div className="pw-acts">
-                <button type="button" className="bk-btn" onClick={addRow}><Mi>add</Mi>Add row</button>
-                <button type="button" className="bk-btn" onClick={addFive}><Mi>library_add</Mi>+5 rows</button>
-              </div>
-              <button type="button" className="bk-btn primary" onClick={createAll}><Mi>person_add</Mi>Create all accounts</button>
-            </div>
-
-            {result && (
-              <div className="acx-result">
-                {!!result.created.length && (
-                  <div className="acx-res ok">
-                    <div className="acx-res-h"><Mi>check_circle</Mi>{nAccounts(result.created.length)} created
-                      <button type="button" className="bk-btn" onClick={copyCreds}><Mi>content_copy</Mi>Copy logins</button></div>
-                    <ul className="rqi-list">
-                      {result.created.map(c => (
-                        <li key={c.id}><span><b>{c.name}</b><i>{c.email} · password <code>{c.pass}</code></i></span><RoleBadge role={c.role} /></li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {!!result.errors.length && (
-                  <div className="acx-res bad">
-                    <div className="acx-res-h"><Mi>error</Mi>{nRows(result.errors.length)} skipped</div>
-                    {result.errors.map((e, i) => <div className="pw-warn" key={i}>Row {e.line} · {e.name}: {e.reason}</div>)}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-        )}
 
         <section className="rqx-card acx-card" aria-label="Users">
           {pageRows.length === 0 ? (
@@ -486,7 +288,7 @@ export default function AccountsView() {
                         <Mi>{allOn ? 'check_box' : 'check_box_outline_blank'}</Mi>
                       </button>
                     </th>
-                    <th>Name</th><th>Role</th><th>Team</th><th>Email</th><th>Phone</th><th aria-label="Actions" />
+                    <th>Name</th><th>Role</th><th>Team</th><th>Email</th><th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -513,7 +315,6 @@ export default function AccountsView() {
                         <td><RoleBadge role={u.role} /></td>
                         <td className="acx-muted">{team ? team.name : '—'}</td>
                         <td>{u.email ? <a className="acx-link" href={`mailto:${u.email}`} title={u.email}>{u.email}</a> : <span className="acx-muted">—</span>}</td>
-                        <td className="rqx-mono">{u.phone ? <a className="acx-link" href={`tel:${u.phone}`}>{u.phone}</a> : <span className="acx-muted">—</span>}</td>
                         <td className="acx-c-act">
                           <button type="button" className="acx-ib" title="Edit access" aria-label={`Edit ${u.name}`} onClick={() => { setEditUser(u); openModal('edit-agent'); }}><Mi>tune</Mi></button>
                           {!self && <button type="button" className="acx-ib bad" title="Delete" aria-label={`Delete ${u.name}`} onClick={() => { setDeleteUserId(u.id); openModal('del-user'); }}><Mi>delete</Mi></button>}

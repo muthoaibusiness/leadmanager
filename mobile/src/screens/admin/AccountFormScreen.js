@@ -52,8 +52,8 @@ function CreateAccount({ navigation }) {
   // checks the request against), Team Lead first as on the web.
   const manager = canSee(user, 'accounts') || user.role === ROLES.MASTER;
   const roles = manager
-    ? [...assignableRoles(user)].sort((a, b) => (b === ROLES.TL) - (a === ROLES.TL))
-    : [ROLES.AGENT, ROLES.MA, ROLES.EXEC];
+    ? [...assignableRoles(user)].filter((r) => r !== ROLES.MA && r !== ROLES.EXEC).sort((a, b) => (b === ROLES.TL) - (a === ROLES.TL))
+    : [ROLES.AGENT];
   const sameCo = (x) => !user.companyId || !x || x === user.companyId;
   const teams = manager ? (getDB().teams || []).filter((x) => sameCo(x.companyId)) : [];
 
@@ -225,7 +225,7 @@ function EditAccount({ navigation, a }) {
     setFeat(initialFeatures(cachedUser(a.id) || a));
     toast(okMsg);
   };
-  const roleOpts = [...new Set([a.role, ...assignableRoles(user)])];
+  const roleOpts = [...new Set([a.role, ...assignableRoles(user).filter((r) => r !== ROLES.MA && r !== ROLES.EXEC)])];
   const pickRole = (r) => { if (!busy && assignableRoles(user).includes(a.role) && r !== a.role) apply(() => setRole(a.id, r), 'Role saved'); };
   const toggleActive = () => {
     if (!active) { apply(() => setActive(a.id, true), 'Account reactivated'); return; }

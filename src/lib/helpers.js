@@ -76,6 +76,14 @@ export function fmtAgoLong(iso) {
   return fmtD(iso);
 }
 
+// A phone number as plain digits for display: no "+", spaces, dashes or
+// brackets. Customer numbers are typed in by hand, so the same field holds
+// "01678-001279", "+1 (617) 202-8574" and "01815232480". The stored value is
+// not changed; this is only how it is shown.
+export function phoneDigits(raw) {
+  return String(raw ?? '').replace(/\D/g, '');
+}
+
 export function fmtBDT(n) {
   if (!n || n === 0) return 'BDT 0';
   if (n >= 10000000) return 'BDT ' + (n / 10000000).toFixed(2) + 'Cr';

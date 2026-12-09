@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext.jsx';
 import { setUnitStatus } from '../../lib/projects.js';
 import { createHoldRequest } from '../../lib/db.js';
 import { canCustomers } from '../../lib/constants.js';
+import { phoneDigits } from '../../lib/helpers.js';
 import UserHover from '../UserHover.jsx';
 
 // Quick customer-price steps below the list price.
@@ -28,7 +29,7 @@ export default function BookPanel({ project, shop, client, onDone }) {
     const tk = (n) => (Number(n) ? `BDT ${Number(n).toLocaleString('en-US')}` : '');
     const rows = [
       ['Customer', shop.clientName],
-      ['Contact', shop.clientPhone],
+      ['Contact', phoneDigits(shop.clientPhone)],
       ['Held since', !sold ? day(shop.bookingDate) : ''],
       ['Sold by', sale?.soldBy ? <UserHover id={sale.soldById} name={sale.soldBy} role="Salesperson" /> : ''],
       ['Total value', sale ? tk(sale.totalValue) : ''],

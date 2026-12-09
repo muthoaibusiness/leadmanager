@@ -349,7 +349,7 @@ function PageHero() {
     fbleads: { sub: 'Lead Ads forms → CRM' },
     bookings: { sub: 'Payments, instalments & dues' },
     team: { sub: `${teamAgents} agents` },
-    accounts: { sub: 'Team list · create & manage accounts' },
+    accounts: { sub: '' },
     requests: { sub: 'Approve agent unit holds' },
     inventory: { sub: '' },
     profile: { sub: 'Manage your details & avatar' },
@@ -376,7 +376,6 @@ function PageHero() {
   // actions
   let actions = [];
   // Customers: re-fetch the list, for every role that can open the view.
-  if (view === 'leads' && !phoneLeads) actions.push(<RefreshButton key="refresh" />); // phones: in the page's own header
   // Meta CAPI: the same button, reloading that page's own data (pageRefresh).
   if (view === 'metacapi' && pageRefresh && !phoneLeads) actions.push(<RefreshButton key="refresh" onClick={pageRefresh.run} busy={pageRefresh.busy} label="Refresh Meta CAPI" />); // phones: in the page's own header
   if (view === 'leads' && canSee(user, 'add_customer') && !phoneLeads) { // phones: in the page's tab row
@@ -387,7 +386,7 @@ function PageHero() {
   // Executives are created by a Team Lead, alongside Agents, so they land
   // in that Team Lead's team (access-admin puts a Team Lead's creations in its team). Management only
   // creates Team Leads, each of which starts a team of its own.
-  if (view === 'team' && user.role === ROLES.TL) actions.push(<button key="add-agent" className="btn btn-p" onClick={() => { setCreateUserRoles([ROLES.AGENT, ROLES.MA, ROLES.EXEC]); openModal('create-user'); }}><Mi>person_add</Mi>Add Agent</button>);
+  if (view === 'team' && user.role === ROLES.TL) actions.push(<button key="add-agent" className="btn btn-p" onClick={() => { setCreateUserRoles([ROLES.AGENT]); openModal('create-user'); }}><Mi>person_add</Mi>Add Agent</button>);
   // Projects: two tabs, the list and Available Units. Management's actions sit
   // in one Manage menu: here on the list; on Available Units in its toolbar,
   // where the project and floor in view are known (AvailableUnitsView).
@@ -413,7 +412,8 @@ function PageHero() {
 
   // The customers list: the header's breadcrumb already names the page, so the title and its count give way
   // to the buttons. A drill-down (an agent's or a team's customers) keeps its title: it says whose they are.
-  const bareLeads = view === 'leads' && !drilled;
+  // The Users page (accounts) has no title either: the breadcrumb names it.
+  const bareLeads = (view === 'leads' && !drilled) || view === 'accounts';
   return (
     <div className={`hero${view === 'pipeline' ? ' hero-compact' : ''}${phoneLeads || phoneSub || bareLeads ? ' hero-acts-only' : ''}`}>
       {!phoneLeads && !phoneSub && !bareLeads && <div className="hero-main">

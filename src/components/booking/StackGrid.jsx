@@ -1,6 +1,8 @@
 import Mi from './Ic.jsx';
 import { takaShort, stackOf } from '../../lib/floorText.js';
 import ShopCard from './ShopCard.jsx';
+import { UnitTipView } from './UnitTip.jsx';
+import useUnitTip from '../../hooks/useUnitTip.js';
 
 // Booking for a residential tower: the whole building on one screen, a row per floor (top floor
 // first) and a column per unit type (Unit A, Unit B …). Floors marked `grid: true` in the project's
@@ -12,6 +14,7 @@ const STATUS_LABEL = { available: 'Available', hold: 'On hold', sold: 'Sold' };
 
 // The building grid itself. `focus`: a unit to point at (the others fade); `onPick` makes units clickable.
 export function StackTable({ rows, cols, shopCode = null, onPick, focus = null }) {
+  const { tip, bind } = useUnitTip();
   return (
     <div className={`stk${focus ? ' stk-focus' : ''}`} style={{ '--cols': cols.length, '--rows': rows.length }}>
       <div className="stk-row stk-head">
@@ -27,13 +30,14 @@ export function StackTable({ rows, cols, shopCode = null, onPick, focus = null }
             const s = shops.find(x => x.variantId === v.id);
             if (!s) return <span key={v.id} className="stk-cell stk-none" />;
             return (
-              <button key={v.id} type="button" className={`stk-cell bk-cell s-${s.status}`} aria-pressed={shopCode === s.code}
+              <button key={v.id} type="button" {...bind(s, plan.name)} className={`stk-cell bk-cell s-${s.status}`} aria-pressed={shopCode === s.code}
                 data-custom={s.look.color ? 'true' : undefined} data-focus={focus === s.code ? 'true' : undefined}
                 style={s.look.color ? { '--bk-c': s.look.color } : undefined}
                 onClick={onPick ? () => onPick(s.code) : undefined} disabled={!onPick && focus !== s.code}
                 aria-label={`${s.code}, ${plan.name}, ${s.look.label}`}>
                 <b>{s.code}</b>
-                <span>{s.look.color ? s.look.label : STATUS_LABEL[s.status] || s.look.label}</span>
+                {/* the plain word "Sold" is left out: the cell's look says it */}
+                {(s.look.color || s.status !== 'sold') && <span>{s.look.color ? s.look.label : STATUS_LABEL[s.status] || s.look.label}</span>}
                 {/* the size is in the column heading; a unit shows its own only when it differs */}
                 {(s.status === 'available' && s.price) ? <em>{takaShort(s.price)}</em>
                   : (s.size && s.size !== v.size) ? <em>{s.size} sft</em> : null}
@@ -42,6 +46,7 @@ export function StackTable({ rows, cols, shopCode = null, onPick, focus = null }
           })}
         </div>
       ))}
+      <UnitTipView tip={tip} />
     </div>
   );
 }

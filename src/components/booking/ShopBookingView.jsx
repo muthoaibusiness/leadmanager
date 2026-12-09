@@ -114,7 +114,12 @@ function ProjectBooking({ project, onBack }) {
   const listed = plans.filter(p => p.id === plan.id || hasShops(p));
   // One card width for every floor: sized for the widest floor's drawing, so
   // switching floors never moves the columns. Each plan sits centred inside it.
-  const frameAsp = Math.max(...plans.map(p => textFloor(project, p).aspect));
+  // Only floors that have units set the width (an empty basement drawn wide must not shrink the rest).
+  const frameAsp = Math.max(...listed.map(p => textFloor(project, p).aspect));
+  // A floor drawn narrower or taller than the widest is widened to fit the card (up to a third), so
+  // its units are as big as on the other floors. The units sit at fractions of the plan, so a wider
+  // plan just spreads them out. Past a third the drawing would look stretched, so it stays smaller.
+  const canvasFloor = floor.aspect < frameAsp ? { ...floor, aspect: Math.min(frameAsp, floor.aspect * 1.33) } : floor;
 
   return (
     <div className="bk">
@@ -153,7 +158,7 @@ function ProjectBooking({ project, onBack }) {
               </>
             ) : <span>{plan.note || 'No units for sale on this floor.'}</span>}
           </div>
-          <FloorCanvas floor={floor} lm={lm} zoom={zoom} onZoom={(z) => setZoom(clampZoom(z))} shopCode={shopCode} onPick={setShopCode} />
+          <FloorCanvas floor={canvasFloor} floorName={plan.name} lm={lm} zoom={zoom} onZoom={(z) => setZoom(clampZoom(z))} shopCode={shopCode} onPick={setShopCode} />
         </section>
 
         <aside className={`bk-detail${shop ? ' has-shop' : ''}`} aria-live="polite">

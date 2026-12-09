@@ -15,7 +15,6 @@ import { loadLeadPage, storeLeadPage } from '../../lib/deviceCache.js';
 import useIsPhone from '../../hooks/useIsPhone.js';
 import Mi from '../Mi.jsx';
 import BackButton from '../BackButton.jsx';
-import RefreshButton from '../RefreshButton.jsx';
 
 // Order the admin's people picker groups the way the pipeline runs, so the
 // dropdown reads top-down rather than alphabetically across mixed roles.
@@ -256,14 +255,13 @@ export default function LeadsView() {
     <div className="bk lvx">
       <div className="lvx-wrap">
         {/* Phones, every role: the Projects pages' header (AvailableUnitsTab.css
-            .fpv-ph): Back, the page name, Refresh at the end. The hero,
+            .fpv-ph): Back and the page name (no Refresh button). The hero,
             header bar and bottom bar do not mount here (App.jsx, BottomNav). */}
         {phone && (
           <div className="fpv-ph lv-ph">
             <div className="fpv-ph-top">
               <BackButton />
               <h1>Leads</h1>
-              <RefreshButton />
             </div>
           </div>
         )}

@@ -77,8 +77,11 @@ export default function KpiRow({ variant }) {
   const customers = sold.length;
 
   const cards = [
-    { label: 'Total Value', value: fmtBDT(rev), sub: 'all sold units', kind: 'pill', pct: 100, icon: 'taka' },
-    { label: 'Customers', value: customers, sub: 'total customers', kind: 'pill', pct: 100, icon: 'up' },
+    // All-time totals have no trend to draw, so these two carry no graphic (they
+    // used to show a capsule "filled" to a fixed 100%, which meant nothing) and
+    // no sub-line: just the label and a big number.
+    { label: 'Total Value', value: fmtBDT(rev), icon: 'taka', big: true },
+    { label: 'Total Customers', value: customers, icon: 'up', big: true },
     { label: 'Win Rate', value: wr + '%', sub: `${won.length} won · ${lost.length} lost${closedGraph.window ? ' · ' + closedGraph.window.replace('-', '').replace('week trend', 'w').replace('month trend', 'm') : ''}`, points: closedGraph.points, kind: 'dots', icon: 'refresh' },
   ];
 

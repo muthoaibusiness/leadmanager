@@ -10070,6 +10070,60 @@ textarea.fi {
   font-variant-numeric: tabular-nums
 }
 
+/* A card that is only a number (Management Home: Total Value, Total Customers).
+   The layout is spelled out so nothing inherited can push the text to one side:
+   label top-left, icon top-right, the number bottom-left. */
+#root .st-card.st-big {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  text-align: left;
+  gap: 18px;
+  min-height: 150px;
+  padding: 22px 24px
+}
+
+#root .st-card.st-big .st-top {
+  width: 100%;
+  justify-content: space-between
+}
+
+#root .st-card.st-big .st-l {
+  flex: 1 1 auto;
+  text-align: left;
+  font-size: 15px;
+  color: var(--st-title)
+}
+
+#root .st-card.st-big .st-ico {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 0;
+  display: block;
+  margin-left: auto
+}
+
+#root .st-card.st-big .st-body {
+  justify-content: flex-start;
+  align-items: flex-end;
+  margin-top: auto
+}
+
+#root .st-card.st-big .st-main {
+  flex: 1 1 auto;
+  text-align: left
+}
+
+#root .st-card.st-big .st-v {
+  text-align: left;
+  font-size: clamp(34px, 3vw, 48px);
+  font-weight: 600;
+  letter-spacing: -.5px;
+  line-height: 1.05
+}
+
 .st-note {
   margin-top: 11px;
   font-size: 12.5px;
