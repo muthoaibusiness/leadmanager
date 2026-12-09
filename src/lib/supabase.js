@@ -444,6 +444,8 @@ export function rToL(r) {
     preferredTime: r.preferred_time || null, nextFollowup: r.next_followup || null,
     materialSent: r.material_sent || null, cart: r.cart || null, companyId: r.company_id || null,
     createdAt: r.created_at, updatedAt: r.updated_at,
+    // Server-owned (migration 0079 trigger): read here, never written back by lToR.
+    lastActivityAt: r.last_activity_at || null,
   };
 }
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import Mi from './Mi.jsx';
+import NavIcon from './NavIcon.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { getHoldRequests } from '../lib/db.js';
 import { canSee, ROLES } from '../lib/constants.js';
@@ -67,7 +68,7 @@ export default function BottomNav({ inert }) {
     return (
       <button key={k} type="button" className={`bnav-it${on ? ' on' : ''}`} onClick={() => nav(k)}
         aria-current={on ? 'page' : undefined} aria-label={NAV_META[k].lbl} title={NAV_META[k].lbl}>
-        <Mi aria-hidden="true">{NAV_META[k].ico}</Mi>
+        <NavIcon name={NAV_META[k].ico} />
         {badge > 0 && <span className="bnav-badge">{badge > 99 ? '99+' : badge}</span>}
       </button>
     );

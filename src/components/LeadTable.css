@@ -199,12 +199,12 @@ img.lt-av { display: block; }
 
   .lt-card { --lt-chrome: 298px; --lt-row: clamp(34px, calc((100dvh - var(--lt-chrome)) / 10), 64px); }
   .lvx-wrap:has(.lvx-tabs) .lt-card { --lt-chrome: 340px; }
-  .lt-card .lt-table tr { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "chk person status agent" "chk prop next agent"; gap: 0 8px; padding: 0 10px; height: var(--lt-row); align-content: center; }
+  .lt-card .lt-table tr { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "chk person status agent"; gap: 0 8px; padding: 0 10px; height: var(--lt-row); align-content: center; }
   .lt-card .lt-table td.lt-c-chk { align-self: center; padding-top: 0; }
   .lt-card .lt-table td.lt-c-agent { align-self: center; }
   .lt-card .lt-table td.lt-c-act { display: none; }
-  .lt-card .lt-table td.lt-c-prop { font-size: 12.5px; line-height: 1.25; }
-  .lt-card .lt-table td.lt-c-next { justify-self: end; }
+  /* A clean row: name, number, status, agent. No project and no "Next" follow-up line. */
+  .lt-card .lt-table td.lt-c-prop, .lt-card .lt-table td.lt-c-next { display: none; }
   .lt-card .lt-table .lt-two .lt-date { font-size: 12px; line-height: 1.25; }
   .lt-card .lt-table .lt-person .lt-av { display: none; }
   .lt-card .lt-table .lt-pn { display: flex; align-items: baseline; gap: 6px; line-height: 1.25; }
@@ -282,3 +282,14 @@ img.lt-av { display: block; }
 }
 /* the larger status pill ("Visit Scheduled") needs a wider Status column on a laptop */
 @media (min-width: 721px) and (max-width: 1500px) { #root .lvx .lt-h3 { width: 140px; } #root .lvx .lt-h1 { width: 70px; } }
+
+/* Phones: Import and Add sit at the right end of the tabs row; on narrow phones Import is its icon
+   alone, so Add is never pushed off the edge of the (sideways-scrolling) row. */
+@media (max-width: 720px) {
+  .lvx-tabs .lvx-imp { margin-left: auto; }
+  .lvx-tabs .bk-btn { flex: none; }
+}
+@media (max-width: 430px) {
+  .lvx-tabs .lvx-imp { padding-left: 8px; padding-right: 8px; }
+  .lvx-tabs .lvx-imp .lvx-imp-tx { display: none; }
+}

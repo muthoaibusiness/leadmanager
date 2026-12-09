@@ -32,7 +32,8 @@ function Num({ value }) {
 // period, against the period before, by type.
 // `rail`: the narrow right-hand column of the desktop dashboard. Both cards and
 // the three tiles stack top to bottom there.
-export default function SmartTodo({ rail = false }) {
+export default function SmartTodo({ rail = false, part = 'all' }) {
+  const showTodo = part !== 'activity', showAct = part !== 'todo';
   const { user, dbVersion, setPanLead, openModal, refreshDB, showToast, nav } = useApp();
   const dayKey = new Date().toDateString();
   const bounds = useMemo(() => dayBounds(), [dayKey]); // eslint-disable-line react-hooks/exhaustive-deps -- recomputed when the day changes
@@ -47,6 +48,7 @@ export default function SmartTodo({ rail = false }) {
   const [busy, setBusy] = useState(null);
 
   useEffect(() => {
+    if (!showTodo) return undefined;
     let alive = true;
     queryLeads(specs[tab], { page: 0, size: LIST_SIZE, sort: tab === 'missed' ? 'followupDesc' : 'followup' })
       .then(async (r) => {
@@ -55,15 +57,16 @@ export default function SmartTodo({ rail = false }) {
         if (alive) setRes({ tab, list });
       });
     return () => { alive = false; };
-  }, [tab, specs, dbVersion]);
+  }, [tab, specs, dbVersion, showTodo]);
 
   useEffect(() => {
+    if (!showAct) return undefined;
     let alive = true;
     const now = Date.now(), span = days * DAY;
     Promise.all([fetchDone(user.id, now - span, now), fetchDone(user.id, now - 2 * span, now - span)])
       .then(([cur, prev]) => { if (alive) setAct(activitySummary(cur || [], prev || [])); });
     return () => { alive = false; };
-  }, [user.id, dbVersion, days]);
+  }, [user.id, dbVersion, days, showAct]);
 
   const done = async (l) => {
     setBusy(l.id);
@@ -90,7 +93,7 @@ export default function SmartTodo({ rail = false }) {
   return (
     <section className={`st${rail ? ' rail' : ''}`} aria-label="Follow-ups">
       {/* ── To-Do ── */}
-      <div className="st-card">
+      {showTodo && <div className="st-card">
         <div className="st-hd">
           <span className="st-ico yellow" aria-hidden="true"><Mi>checklist</Mi></span>
           <span className="st-ttl">To-Do</span>
@@ -141,10 +144,10 @@ export default function SmartTodo({ rail = false }) {
               })}
           {rows && counts[tab] > rows.length && <div className="st-more">Showing {rows.length} of {counts[tab]}</div>}
         </div>
-      </div>
+      </div>}
 
       {/* ── Follow-up activity ── */}
-      <div className="st-card">
+      {showAct && <div className="st-card">
         <div className="st-hd">
           <span className="st-ttl">Follow-up Activity</span>
           <span className="st-sp" />
@@ -165,7 +168,7 @@ export default function SmartTodo({ rail = false }) {
           )}
         </div>
         <div className="st-hint"><Mi>lightbulb</Mi>{hint}</div>
-      </div>
+      </div>}
     </section>
   );
 }

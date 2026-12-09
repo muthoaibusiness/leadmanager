@@ -206,6 +206,10 @@
 .cvx .wa-head-id { flex: 1; min-width: 0; }
 .cvx .wa-head-name, .cvx .wa-head-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cvx .wa-head-sub { font-family: inherit; }
+/* The number is what an agent reads here: never cut mid-digit. The sub line is a flex row, where
+   ellipsis does not apply to bare text, so a narrow header wraps the number whole instead. */
+.cvx .wa-head-ph { white-space: nowrap; }
+@media (max-width: 720px) { .cvx .wa-head-sub { white-space: normal; row-gap: 0; } }
 .cvh-ai { flex: none; padding: 4px 10px; border-radius: var(--rad-pill, 999px); background: var(--bk-surface2); color: var(--bk-muted); font-family: var(--bk-mono); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .cvh-ai.on { background: var(--bk-accent-soft); color: var(--bk-accent); }
 .cvx .wa-thread { background: var(--bk-surface); }

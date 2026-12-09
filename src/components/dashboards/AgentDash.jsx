@@ -1,36 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
-import { getDB, queryLeads } from '../../lib/db.js';
+import { getDB } from '../../lib/db.js';
 import StatCard from '../StatCard.jsx';
 import KpiSheet from '../KpiSheet.jsx';
-import TargetCard from './TargetCard.jsx';
 import DashGreeting from './DashGreeting.jsx';
-import SuccessGauge from '../SuccessGauge.jsx';
-import useSuccessRate from '../../hooks/useSuccessRate.js';
-import RateCards from './RateCards.jsx';
+import { RateCard } from './RateCards.jsx';
 import ConversionPanel from './ConversionPanel.jsx';
 import SmartTodo from './SmartTodo.jsx';
-import Mi from '../Mi.jsx';
-import { LoadingBlock } from '../Spinner.jsx';
-import { scoreLead, periodLabel, leadDisplayStatus } from '../../lib/helpers.js';
+import { periodLabel } from '../../lib/helpers.js';
 import { ROLES } from '../../lib/constants.js';
-import { or, and, eq, lt, KPI, forwardedToRole } from '../../lib/leadQuery.js';
+import { or, eq, lt, forwardedToRole } from '../../lib/leadQuery.js';
 import { panelConfigFor } from '../../lib/funnel.js';
 import useActWindow from '../../hooks/useActWindow.js';
 import useLeadCounts from '../../hooks/useLeadCounts.js';
 import useIsPhone from '../../hooks/useIsPhone.js';
-import { PeriodSelect, CustomRange, SecHead } from './MobileBits.jsx';
-
-const CLOSED = ['DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST', 'NOT_INTERESTED'];
-
-// Why a lead needs a touch now + its priority. 0 overdue · 1 never called · 2 due today
-function queueReason(lead, touched, todayStart, todayEnd) {
-  const fu = lead.nextFollowup ? new Date(lead.nextFollowup) : null;
-  if (fu && fu < todayStart) return { label: 'Overdue', cls: 'iad-rs-overdue', prio: 0 };
-  if (!touched) return { label: 'Never called', cls: 'iad-rs-new', prio: 1 };
-  if (fu && fu >= todayStart && fu <= todayEnd) return { label: 'Due today', cls: 'iad-rs-today', prio: 2 };
-  return null;
-}
+import { PeriodSelect, CustomRange } from './MobileBits.jsx';
 
 // The Agent's home. One agent works a lead end to end — call list and
 // follow-ups first, then meetings and site visits, then the hand-off to the
@@ -38,7 +22,7 @@ function queueReason(lead, touched, todayStart, todayEnd) {
 // Agent and Meeting Agent dashboards).
 export default function AgentDash() {
   useActWindow(); // pull the recent-activity window; activities are not in the boot load
-  const { user, dbVersion, setPanLead, nav, dateRange } = useApp();
+  const { user, dbVersion, setPanLead, dateRange } = useApp();
   const [detail, setDetail] = useState(null);
   const phone = useIsPhone();
   void dbVersion; // re-render when DB changes
@@ -90,86 +74,15 @@ export default function AgentDash() {
   }, [user]);
   const pipe = useLeadCounts(pipeQ);
   const counts = useLeadCounts(cardQ);
-  const success = useSuccessRate(user);
-  // Conversion rate = the Contacted card × 100 ÷ the Total Leads card, so it always
-  // agrees with the two cards beside it (same leads, same date rule, same
-  // "contacted" test). The sub-line shows the two numbers it was made from.
-  const rateReady = counts.leads != null && counts.connected != null;
-  const contactRate = counts.leads ? Math.round((counts.connected || 0) * 100 / counts.leads) : 0;
+  // Conversion rate = the Interested card × 100 ÷ the Total Leads card, so it always
+  // agrees with the cards beside it (same leads, same date rule, same "interested"
+  // test). The sub-line shows the two numbers it was made from.
+  const rateReady = counts.leads != null && counts.interested != null;
+  const contactRate = counts.leads ? Math.round((counts.interested || 0) * 100 / counts.leads) : 0;
   const rateVal = rateReady ? contactRate + '%' : '—';
-  const rateSub = rateReady ? `${counts.connected} of ${counts.leads} contacted` : 'contacted ÷ total leads';
   // A card shows the count the moment it lands; until then an em dash, which
   // reads as "still counting" rather than as a real zero.
   const n = (k) => (counts[k] == null ? '—' : counts[k]);
-
-  // -- The work queue ------------------------------------------------------
-  // This page no longer downloads the agent's book. The queue is a bounded
-  // QUERY: open leads that are either due (a follow-up dated today or earlier)
-  // or have never been worked at all -- which is exactly what queueReason()
-  // recognises. Ranking still happens here, because lead score reads the
-  // activity timeline and cannot be expressed as an ORDER BY.
-  //
-  // The cap is generous relative to what the panel shows (8) and to the
-  // follow-up table beneath it; anything past it is one click away in Leads.
-  const QUEUE_FETCH = 120;
-  const [queueRows, setQueueRows] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
-    const due = 'next_followup.lte.' + todayEnd.toISOString();
-    queryLeads(
-      { user, involved: false, extra: [KPI.active(), or(and('next_followup.not.is.null', due), KPI.untouched())] },
-      { page: 0, size: QUEUE_FETCH, sort: 'oldest' },
-    ).then(res => { if (alive && res) setQueueRows(res.rows); });
-    return () => { alive = false; };
-  }, [user, dbVersion]);
-  const bookReady = queueRows !== null;
-
-  // Scheduled site visits: one bounded query, split into today / upcoming below.
-  const VISITS_FETCH = 100;
-  const [visitRows, setVisitRows] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    queryLeads({ user, involved: false, extra: [eq('status', 'SITE_VISIT_SCHEDULED')] },
-      { page: 0, size: VISITS_FETCH, sort: 'oldest' })
-      .then(res => { if (alive && res) setVisitRows(res.rows); });
-    return () => { alive = false; };
-  }, [user, dbVersion]);
-
-  const view = useMemo(() => {
-    const now = new Date();
-    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
-    const acts = db.activities || {};
-    const touched = (l) =>
-      (l.callCount || 0) > 0 || (l.smsCount || 0) > 0 || (l.whatsappCount || 0) > 0 ||
-      (acts[l.id] || []).some(a => ['CALL', 'SMS', 'WHATSAPP', 'VISIT'].includes(a.type));
-
-    const rows = queueRows || [];
-    const active = rows.filter(l => !CLOSED.includes(l.status));
-
-    const queue = active
-      .map(l => ({ l, r: queueReason(l, touched(l), todayStart, todayEnd), score: scoreLead(l, acts[l.id]) }))
-      .filter(x => x.r)
-      .sort((a, b) => a.r.prio - b.r.prio || b.score - a.score || new Date(a.l.createdAt) - new Date(b.l.createdAt));
-
-    // ── Follow-ups due today (+ overdue) — the task list ──
-    const followToday = active
-      .filter(l => l.nextFollowup && new Date(l.nextFollowup) <= todayEnd)
-      .sort((a, b) => new Date(a.nextFollowup) - new Date(b.nextFollowup));
-
-
-    // Site visits: today's, and what is coming up after today.
-    const sched = visitRows || [];
-    const todayVisits = sched
-      .filter(l => l.meetingDate && new Date(l.meetingDate) >= todayStart && new Date(l.meetingDate) <= todayEnd)
-      .sort((a, b) => new Date(a.meetingDate) - new Date(b.meetingDate));
-    const upcoming = sched
-      .filter(l => l.meetingDate && new Date(l.meetingDate) > todayEnd)
-      .sort((a, b) => new Date(a.meetingDate) - new Date(b.meetingDate));
-
-    return { now, todayStart, queue, active, followToday, todayVisits, upcoming };
-  }, [queueRows, visitRows, db, dbVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- db mutates in place; dbVersion is the change signal
 
   // Visit Scheduled → Visit Done → Offer Sent → Customer. Meetings set have
   // their own card (Meetings Set), so the pipeline starts at the visit.
@@ -183,8 +96,6 @@ export default function AgentDash() {
   const stageVal = (k) => (pipe[k] == null ? '—' : pipe[k]);
   const openStage = (s) => setDetail({ title: s.label, query: pipeQ[s.key], total: pipe[s.key] });
 
-  const QUEUE_CAP = 8;
-  const shown = view.queue.slice(0, QUEUE_CAP);
   const periodSub = periodLabel(dateRange);
   const panelCfg = panelConfigFor(user.role);
 
@@ -200,69 +111,11 @@ export default function AgentDash() {
       />
   );
 
-  const todayVisitsCard = (
-          <div className="iad-queue">
-            <div className="iad-q-hd">
-              <span className="iad-q-ttl">Today's visits</span>
-              {pipe.overdue > 0 && (
-                <button className="iad-q-ct ag-overdue" onClick={() => setDetail({ title: 'Overdue Visits', query: pipeQ.overdue, total: pipe.overdue })}>
-                  {pipe.overdue} overdue
-                </button>
-              )}
-            </div>
-            {visitRows === null ? (
-              <LoadingBlock label="Loading visits…" />
-            ) : view.todayVisits.length === 0 ? (
-              <div className="iad-q-empty iad-q-empty-quiet"><span>No visits scheduled today.</span></div>
-            ) : (
-              <div className="iad-q-list">
-                {view.todayVisits.map(l => (
-                  <div key={l.id} className="iad-q-row" onClick={() => setPanLead(l.id)}>
-                    <div className="iad-mt-time">{new Date(l.meetingDate).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</div>
-                    <div className="iad-q-info">
-                      <div className="iad-q-name">{l.name}</div>
-                      <div className="iad-q-meta">{l.meetingLocation || 'Site visit'} · {l.propertyInterest || 'No project'}</div>
-                    </div>
-                    <a className="iad-q-call" href={`tel:${l.phone}`} title="Call" onClick={e => e.stopPropagation()}><Mi>call</Mi></a>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-  );
-
-  const upcomingVisitsCard = (
-          <div className="iad-queue">
-            <div className="iad-q-hd">
-              <span className="iad-q-ttl">Upcoming visits</span>
-              {view.upcoming.length > 0 && <span className="iad-q-ct">{view.upcoming.length}</span>}
-            </div>
-            {view.upcoming.length === 0 ? (
-              <div className="iad-q-empty iad-q-empty-quiet"><span>No future visits scheduled.</span></div>
-            ) : (
-              <div className="iad-q-list">
-                {view.upcoming.slice(0, 6).map(l => (
-                  <div key={l.id} className="iad-q-row" onClick={() => setPanLead(l.id)}>
-                    <div className="iad-mt-time">{new Date(l.meetingDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
-                    <div className="iad-q-info">
-                      <div className="iad-q-name">{l.name}</div>
-                      <div className="iad-q-meta">{l.meetingLocation || 'Site visit'} · {leadDisplayStatus(l).label}</div>
-                    </div>
-                    <a className="iad-q-call" href={`tel:${l.phone}`} title="Call" onClick={e => e.stopPropagation()}><Mi>call</Mi></a>
-                  </div>
-                ))}
-                <div className="iad-q-more" onClick={() => nav('calendar')}>Open calendar</div>
-              </div>
-            )}
-          </div>
-  );
-
   const sheet = <KpiSheet detail={detail} onClose={() => setDetail(null)} onLead={(id) => { setDetail(null); setPanLead(id); }} />;
 
-  // ── Phone (<768px): the soft Home. The same counts, lists and actions as the
-  // desktop layout, as cards: Today (work queue, call outcomes, target), the
-  // KPI tiles, follow-ups, the call list, then pipeline, conversion, success
-  // rate and visits. Every tile opens the same drill-down sheet as on desktop.
+  // ── Phone (<768px): the soft Home. The same counts and actions as the desktop
+  // layout, as cards: KPI tiles, follow-ups, pipeline and conversion. Every tile
+  // opens the same drill-down sheet as on desktop.
   const renderPhone = () => {
     // `tone` tints the value exactly as the desktop StatCards do.
     const tile = (label, val, sub, open, tone) => (
@@ -273,50 +126,30 @@ export default function AgentDash() {
       </button>
     );
     return (
-      <div className="mh">
+      <div className="mh mh-scroll">
         <DashGreeting user={user} />
 
-        <section className="mh-card mh-hero" aria-label="Today">
-          <div className="mh-hero-top">
-            <span className="mh-ttl">Overview</span>
-            <PeriodSelect />
-          </div>
-          <CustomRange />
-          <div className="mh-hero-row">
-            <div className="mh-big">
-              <span className="mh-lbl">Leads to work today</span>
-              <span className="mh-num">{bookReady ? view.queue.length : '—'}</span>
-            </div>
-            {shown.length > 0 && (
-              <button type="button" className="mh-btn mh-btn-lg" onClick={() => setPanLead(shown[0].l.id)}>
-                <Mi aria-hidden="true">call</Mi>Start calling
-              </button>
-            )}
-          </div>
-          <TargetCard user={user} variant="soft" />
-        </section>
+        {/* No Overview card on phones (work queue, Start calling, target): only its filter, which the
+            tiles below follow. */}
+        <div className="mh-filter">
+          <PeriodSelect />
+        </div>
+        <CustomRange />
 
-        <div className="mh-tiles">
-          {/* Funnel order: each count is every lead that REACHED the stage. */}
-          {tile('Total leads', n('leads'), periodSub, () => setDetail({ title: 'Total Leads', query: cardQ.leads, total: counts.leads }))}
-          {tile('Contacted', n('connected'), 'reached', () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), counts.connected ? 'accent' : '')}
-          {tile('Interested', n('interested'), 'qualified', () => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested }), counts.interested ? 'good' : '')}
-          {tile('Meetings set', n('meetings'), periodSub, () => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings }), counts.meetings ? 'good' : '')}
-          {tile('Conversion rate', rateVal, rateSub, () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
+        {/* One compact 3-column grid: the lead counts in funnel order (each is every lead that
+            REACHED the stage), then the visit pipeline, then the conversion rate. */}
+        <div className="mh-tiles mh-tiles3">
+          {tile('Total leads', n('leads'), '', () => setDetail({ title: 'Total Leads', query: cardQ.leads, total: counts.leads }))}
+          {tile('Contacted', n('connected'), '', () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }), counts.connected ? 'accent' : '')}
+          {tile('Interested', n('interested'), '', () => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested }), counts.interested ? 'good' : '')}
+          {tile('Meetings set', n('meetings'), '', () => setDetail({ title: 'Meetings Set', query: cardQ.meetings, total: counts.meetings }), counts.meetings ? 'good' : '')}
+          {STAGES.map(st => tile(st.label, stageVal(st.key), '', () => openStage(st), pipe[st.key] ? st.tone || '' : ''))}
+          {tile('Conversion', rateVal, '', () => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested }), contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : '')}
         </div>
 
         <SmartTodo />
 
-        <section className="mh-sec" aria-label="Meetings and visits">
-          <SecHead title="Meetings & visits" />
-          <div className="mh-tiles">
-            {STAGES.map(s => tile(s.label, stageVal(s.key), '', () => openStage(s), pipe[s.key] ? s.tone || '' : ''))}
-          </div>
-        </section>
         {conversionBlock}
-        <SuccessGauge user={user} />
-        {todayVisitsCard}
-        {upcomingVisitsCard}
       </div>
     );
   };
@@ -327,7 +160,7 @@ export default function AgentDash() {
     <>
       <div className="iad-page">
       {/* Two columns from the top: the dashboard on the left, the follow-up
-          to-do (then target, success rate, visits) on the right. */}
+          to-do  on the right. */}
       <div className="iad-layout iad-top">
       <div className="iad-main">
       {/* Greeting */}
@@ -353,21 +186,17 @@ export default function AgentDash() {
         ))}
       </div>
 
-      {/* The two headline rates. Conversion = Contacted ÷ Total Leads (the two
-          cards above); Success = deals won ÷ total leads. */}
-      <RateCards items={[
-        {
-          title: 'Conversion Rate', hint: 'Leads reached out of every lead you handle',
-          pct: rateReady ? contactRate : null, n: counts.connected, d: counts.leads,
-          tone: contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : 'warn',
-          onClick: () => setDetail({ title: 'Contacted', query: cardQ.connected, total: counts.connected }),
-        },
-        {
-          title: 'Success Rate', hint: 'Deals won out of every lead you handle',
-          pct: success.d == null ? null : success.pct, n: success.n, d: success.d,
-          tone: success.pct >= 20 ? 'good' : success.pct > 0 ? 'accent' : 'warn',
-        },
-      ]} />
+      {/* The headline rate: Conversion = Interested ÷ Total Leads (two of the cards above). */}
+      {/* Conversion Rate and Follow-up Activity share one row. */}
+      <div className="iad-pair">
+        <RateCard
+          title="Conversion Rate"
+          pct={rateReady ? contactRate : null} n={counts.interested} d={counts.leads}
+          tone={contactRate >= 50 ? 'good' : contactRate >= 25 ? 'accent' : 'warn'}
+          onClick={() => setDetail({ title: 'Interested', query: cardQ.interested, total: counts.interested })}
+        />
+        <SmartTodo rail part="activity" />
+      </div>
 
       {/* Where leads drop off, and the last 30 days of stage events */}
       {conversionBlock}
@@ -379,7 +208,7 @@ export default function AgentDash() {
 
         {/* Rail: follow-up to-do and follow-up activity */}
         <aside className="iad-rail">
-          <SmartTodo rail />
+          <SmartTodo rail part="todo" />
         </aside>
       </div>
 

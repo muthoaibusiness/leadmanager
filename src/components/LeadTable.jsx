@@ -18,20 +18,22 @@ export const PAGE_SIZE = 10; // a page fills the screen with no scrolling (useFi
 // One list for the three header copies (loading, empty, rows), so they cannot drift.
 const COLS = ['Person', 'Source', 'Property', 'Status', 'Agent', 'Last Activity', 'Next Follow-up', 'Created Date'];
 
-// Last Activity: how long ago the lead was last touched ("3h ago"; exact time on hover) (the newest logged follow-up or note, else its last
-// change), with what was logged on line 2. Until the server has answered for this page (still
-// loading, or the request failed), a lead with nothing known shows "…" rather than "—", so the cell
-// never claims "no activity" without an answer.
+// Last Activity: how long ago a person last worked the lead ("3h ago"; exact time and who on hover):
+// the newest activity row written by a person, of any type. Not lead.updatedAt: bots, imports and
+// DB cleanups bump that without anyone touching the lead. Line 2 is what was logged. Until the
+// server has answered for this page (still loading, or the request failed), a lead with nothing
+// known shows "…" rather than "—", so the cell never claims "no activity" without an answer.
 function LastActivityCell({ lead, fromServer, pending }) {
-  const { fu, note } = lastFollowupFor(lead.id, fromServer);
+  const { act } = lastFollowupFor(lead.id, fromServer);
   const wait = pending && !fromServer;
-  const stamps = [fu?.timestamp, note?.timestamp, lead.updatedAt].filter(Boolean).map(t => new Date(t).getTime()).filter(Number.isFinite);
-  const at = stamps.length ? new Date(Math.max(...stamps)).toISOString() : '';
-  const what = note?.description || fu?.description || '';
+  const t = act?.timestamp ? new Date(act.timestamp).getTime() : NaN;
+  const at = Number.isFinite(t) ? new Date(t).toISOString() : '';
+  const what = act?.description || '';
+  const who = act?.userName || '';
   return (
     <div className="lt-two">
       <div style={{ minWidth: 0 }}>
-        <div className={`lt-date${at ? ' lt-fu-on' : ''}`} title={at ? fmtDateTimeAP(at) : undefined}>{at ? fmtRel(at) : (wait ? '…' : '—')}</div>
+        <div className={`lt-date${at ? ' lt-fu-on' : ''}`} title={at ? fmtDateTimeAP(at) + (who ? ' · ' + who : '') : undefined}>{at ? fmtRel(at) : (wait ? '…' : '—')}</div>
         <div className={`lt-sub${what ? ' lt-fu-on' : ''}`} title={what || undefined}>{what || (wait ? '' : '—')}</div>
       </div>
     </div>
@@ -121,7 +123,7 @@ export default function LeadTable({ leads, total = null, page: pageProp, onPage,
   const CMP = {
     newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
     oldest: (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
-    updated: (a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt),
+    updated: (a, b) => new Date(b.lastActivityAt || b.updatedAt || b.createdAt) - new Date(a.lastActivityAt || a.updatedAt || a.createdAt),
     name: (a, b) => (a.name || '').localeCompare(b.name || ''),
   };
   const sorted = server ? leads : [...leads].sort(CMP[sortBy] || CMP.newest);

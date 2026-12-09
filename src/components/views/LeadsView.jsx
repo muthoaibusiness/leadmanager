@@ -208,22 +208,31 @@ export default function LeadsView() {
   // `total` is the one the page fetch already returned, so it costs nothing;
   // `active` is the same predicate plus the non-closed arm, so it costs one
   // count query per filter change, the same as the header used to spend.
+  //
+  // "N leads" is every lead in this scope, closed ones included: the list hides
+  // Not Interested by default, so its own total would equal "active" whenever
+  // nothing is Won/Lost. So the header total is the same query without that
+  // default hiding term; "M active" is the open ones (not Won/Lost/NI). `shown`
+  // stays the list's own total, for the drill-down subtitle that counts rows.
   const [activeCount, setActiveCount] = useState(null);
-  // A new query or a data change clears the count until it is asked again.
+  const [allCount, setAllCount] = useState(null);
+  // A new query or a data change clears the counts until they are asked again.
   const queryChanged = useChanged(query);
   const versionChanged = useChanged(dbVersion);
-  if ((queryChanged || versionChanged) && activeCount !== null) setActiveCount(null);
+  if ((queryChanged || versionChanged) && (activeCount !== null || allCount !== null)) { setActiveCount(null); setAllCount(null); }
   useEffect(() => {
     let alive = true;
     countLeads({ ...query, kpi: 'active' }).then(n => { if (alive) setActiveCount(n); });
+    const extra = (query.extra || []).filter(t => t !== 'status.not.eq.NOT_INTERESTED');
+    countLeads({ ...query, extra }).then(n => { if (alive) setAllCount(n); });
     return () => { alive = false; };
   }, [query, dbVersion]);
 
   // Publish only once the rows have landed: mid-fetch the total on screen still
   // belongs to the previous filter, and the header would state it as fact.
   useEffect(() => {
-    setLeadCounts(loading ? null : { total: result.total, active: activeCount });
-  }, [loading, result.total, activeCount, setLeadCounts]);
+    setLeadCounts(loading ? null : { total: allCount, active: activeCount, shown: result.total });
+  }, [loading, result.total, allCount, activeCount, setLeadCounts]);
   // The header outlives this view — leave nothing behind for the next one.
   useEffect(() => () => setLeadCounts(null), [setLeadCounts]);
 
@@ -271,7 +280,7 @@ export default function LeadsView() {
             )}
             {phone && canAdd && (
               <>
-                <button type="button" className="bk-btn" onClick={() => openModal('import')}><Mi aria-hidden="true">upload</Mi>Import</button>
+                <button type="button" className="bk-btn lvx-imp" onClick={() => openModal('import')} aria-label="Import leads" title="Import leads"><Mi aria-hidden="true">upload</Mi><span className="lvx-imp-tx">Import</span></button>
                 <button type="button" className="bk-btn primary" onClick={() => openModal('add-lead')} aria-label="Add lead"><Mi aria-hidden="true">person_add</Mi>Add</button>
               </>
             )}

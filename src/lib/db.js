@@ -3,7 +3,7 @@ import { pruneNotifList } from './notifRetention.js';
 import { clearDeviceData } from './deviceCache.js';
 import { setOfferResolver } from './offerRegistry.js';
 import { uid, now_, fmtBDT, fmtDT, curMonth, startOfMonth, rlabel } from './helpers.js';
-import { leadFilterParam, ORDER } from './leadQuery.js';
+import { leadFilterParam, ORDER, ORDER_LEGACY } from './leadQuery.js';
 import { COUNTED } from './contactPerf.js';
 import { hasFollowupTable, fToR, pendingFor, rememberPending, followupLine } from './followups.js';
 import { typeOf } from './followupTypes.js';
@@ -653,8 +653,18 @@ export async function countLeads(opts = {}) {
 
 // One page of matching leads, newest first by default. `page` is 0-based.
 // Resolves to { rows, total } with rows already in app shape and cached.
+// Sorting by 'updated' needs leads.last_activity_at (migration 0079). Until it
+// exists the request fails; retry once with the old updated_at order and remember
+// that for this session, so every later page goes straight to the fallback.
+let _noLastActivity = false;
 export async function queryLeads(opts = {}, { page = 0, size = 15, sort = 'newest' } = {}) {
-  const res = await sbPage(leadPath(opts, `order=${ORDER[sort] || ORDER.newest}`), { page, size });
+  const order = (s) => `order=${s || ORDER.newest}`;
+  const legacy = ORDER_LEGACY[sort];
+  let res = await sbPage(leadPath(opts, order(_noLastActivity && legacy ? legacy : ORDER[sort])), { page, size });
+  if (!res && legacy && !_noLastActivity) {
+    res = await sbPage(leadPath(opts, order(legacy)), { page, size });
+    if (res) _noLastActivity = true;
+  }
   if (!res) return null;
   return { rows: cacheLeads(res.rows), total: res.total };
 }
@@ -1101,13 +1111,19 @@ export async function fetchUserActivity(userId, { limit = 40 } = {}) {
 // Read-only: the rows go back to the caller and never into db.activities.
 // That cache drives the lead panel's own timeline loading (ensureLeadActs), and
 // a partial history there would hide its spinner and shorten its timeline.
+//
+// `act` is the Last Activity column: the newest row of any type written by a
+// person (isPersonAct). Bots, Meta CAPI and DB cleanups write no such row, so
+// they never move it -- unlike lead.updatedAt, which any column write bumps.
 export async function fetchLastFollowups(leadIds) {
   const ids = [...new Set((leadIds || []).filter(Boolean))];
-  const out = Object.fromEntries(ids.map(id => [id, { fu: null, note: null }]));
+  const out = Object.fromEntries(ids.map(id => [id, { fu: null, note: null, act: null }]));
   if (!ids.length) return out;
+  // not.in drops null user_id too (Meta CAPI rows); cmo-* is the AI CMO's notes.
   const path = 'activities?select=id,lead_id,type,description,timestamp,user_id,user_name'
     + `&lead_id=in.(${encodeURIComponent(ids.map(i => `"${i}"`).join(','))})`
-    + '&type=in.(FOLLOW_UP,NOTE)&order=timestamp.desc.nullslast,id.desc';
+    + '&user_id=not.in.(system,"")&user_id=not.like.cmo-*'
+    + '&order=timestamp.desc.nullslast,id.desc';
   const rows = [];
   for (let page = 0; ; page++) {
     const res = await sbPage(path, { page, size: 1000 });
@@ -1126,7 +1142,7 @@ export async function fetchLastFollowups(leadIds) {
 // insert lands (addAct). Reads the cache without getActs, which sorts the
 // cached array in place.
 export function lastFollowupFor(leadId, fromServer) {
-  const slot = { fu: fromServer?.fu || null, note: fromServer?.note || null };
+  const slot = { fu: fromServer?.fu || null, note: fromServer?.note || null, act: fromServer?.act || null };
   (getDB().activities?.[leadId] || []).forEach(a => pickLatest(slot, a));
   return slot;
 }
@@ -1136,11 +1152,20 @@ export function lastFollowupFor(leadId, fromServer) {
 // the pick is stable. A row without a valid timestamp never beats one with.
 function pickLatest(slot, a) {
   if (!slot || !a) return;
-  const key = a.type === 'FOLLOW_UP' ? 'fu' : isAgentNote(a) ? 'note' : null;
-  if (!key) return;
-  const cur = slot[key];
-  const ta = actTime(a), tc = actTime(cur);
-  if (!cur || ta > tc || (ta === tc && String(a.id) > String(cur.id))) slot[key] = a;
+  const keys = [a.type === 'FOLLOW_UP' ? 'fu' : isAgentNote(a) ? 'note' : null, isPersonAct(a) ? 'act' : null];
+  keys.forEach(key => {
+    if (!key) return;
+    const cur = slot[key];
+    const ta = actTime(a), tc = actTime(cur);
+    if (!cur || ta > tc || (ta === tc && String(a.id) > String(cur.id))) slot[key] = a;
+  });
+}
+
+// Written by a person: not the system, not an automated source (Meta CAPI has
+// no user_id), not the AI CMO (cmo-*). Same rule as the server filter above.
+function isPersonAct(a) {
+  const u = a?.userId;
+  return typeof u === 'string' && u !== '' && u !== 'system' && !u.startsWith('cmo-');
 }
 
 function actTime(a) {

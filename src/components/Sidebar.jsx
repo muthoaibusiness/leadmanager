@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Mi from './Mi.jsx';
+import NavIcon from './NavIcon.jsx';
 import SidebarGlyph from './SidebarGlyph.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { getHoldRequests } from '../lib/db.js';
@@ -66,7 +67,7 @@ export default function Sidebar({ hideBtnRef }) {
         <div key={k} className="sb-grpw">
           <div className={`sb-it sb-grp${childOn ? ' has-on' : ''}`} role="button" tabIndex={0} data-tip={g.lbl}
             aria-expanded={open} aria-controls={subId} onClick={toggle} onKeyDown={onActivate(toggle)}>
-            <Mi aria-hidden="true">{g.ico}</Mi><span className="sb-tx">{g.lbl}</span>
+            <NavIcon name={g.ico} /><span className="sb-tx">{g.lbl}</span>
             <Mi className="sb-chev" aria-hidden="true">expand_more</Mi>
           </div>
           {open && (
@@ -92,7 +93,7 @@ export default function Sidebar({ hideBtnRef }) {
         <div className={`sb-it${view === k ? ' on' : ''}`} role="button" tabIndex={0} data-tip={m.lbl}
           aria-current={view === k ? 'page' : undefined}
           onClick={() => nav(k)} onKeyDown={onActivate(() => nav(k))}>
-          <Mi aria-hidden="true">{m.ico}</Mi><span className="sb-tx">{m.lbl}</span>
+          <NavIcon name={m.ico} /><span className="sb-tx">{m.lbl}</span>
           {badge > 0 && <span className="sb-badge">{badge}</span>}
         </div>
       </div>

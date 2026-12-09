@@ -362,7 +362,7 @@ export default function ConversationsView() {
                 <div className="wa-head-id">
                   <div className="wa-head-name">{lead?.name || active.name || active.phone}</div>
                   <div className="wa-head-sub">
-                    WhatsApp · {active.phone}
+                    WhatsApp · <span className="wa-head-ph">{active.phone}</span>
                     {active.source === 'AD' && <span className="wa-src-chip"><Mi>campaign</Mi>From ad</span>}
                   </div>
                 </div>
