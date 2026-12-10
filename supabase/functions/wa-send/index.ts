@@ -13,6 +13,8 @@ import {
 } from "../_shared/wa.ts";
 import { verifiedActor, actorDepsFromEnv } from "../_shared/actor.ts";
 import { normPhone } from "../_shared/phone.ts";
+import { metaSend } from "../_shared/meta-wa.ts";
+import { mediaPayload, textPayload, metaTo } from "../_shared/meta-wa-core.ts";
 import { authorizeWaSend, checkWaSend, restChatDeps, claimSend, restPatch } from "../_shared/wa-send-auth.ts";
 
 const actorDeps = actorDepsFromEnv((k) => Deno.env.get(k));
@@ -84,6 +86,7 @@ async function getAvatar(actor: { role?: string; company_id?: string | null }, c
   catch (e) { console.error("get-avatar read failed", e); return json({ error: "Could not read the conversation" }, 503); }
   if (!conv) return json({ error: "No such conversation" }, 404);
   if (actor.role !== "MASTER" && conv.company_id && conv.company_id !== actor.company_id) return json({ error: "This conversation belongs to another company" }, 403);
+  if (conv.account === "meta") return json({ ok: false, reason: "meta threads have no picture lookup" });
   const phone = normPhone(conv.phone);
   if (!phone) return json({ ok: false, reason: "no phone on this thread" });
   const { token } = await getCredentials(conv.account === "dubai" ? "dubai" : "eyad");
@@ -104,6 +107,33 @@ async function getAvatar(actor: { role?: string; company_id?: string | null }, c
     console.error("get-avatar failed", e);
     return json({ ok: false, reason: "lookup failed" });
   }
+}
+
+// Meta Cloud API thread (account "meta"): same checks as above, delivered with the System User token.
+// Free text and files only go inside the customer's 24-hour window; outside it Meta answers kind "window".
+async function sendViaMeta(body: SendBody): Promise<Response> {
+  const to = metaTo(body.to);
+  const fail = async (reason: string, status: number) => {
+    await sbPatch("wa_messages", `id=eq.${encodeURIComponent(body.clientRef as string)}`, { status: "FAILED", error: reason });
+    return json({ error: reason }, status);
+  };
+  if (!to) return await fail("This thread has no sendable phone number.", 422);
+  const payload = body.type && body.type !== "text"
+    ? mediaPayload(to, body.type, body.mediaUrl || "", body.caption || "", body.mediaName || "")
+    : textPayload(to, body.text || "");
+  const r = await metaSend(payload);
+  if (!r.ok) {
+    const reason = r.kind === "window"
+      ? "Outside WhatsApp's 24-hour window: the customer must write first, or send an approved template."
+      : (r.message || `Meta error (${r.kind})`).slice(0, 300);
+    return await fail(reason, 502);
+  }
+  await sbPatch("wa_messages", `id=eq.${encodeURIComponent(body.clientRef as string)}`, { status: "SENT", wa_id: r.wamid || null, error: null });
+  await sbUpsert("wa_conversations", [{
+    id: body.conversationId, phone: body.to, last_message_at: new Date().toISOString(),
+    last_message_preview: body.type === "text" ? (body.text || "") : (body.mediaName || body.type || ""), last_message_dir: "OUT",
+  }]);
+  return json({ ok: true, waId: r.wamid });
 }
 
 Deno.serve(async (req) => {
@@ -128,12 +158,14 @@ Deno.serve(async (req) => {
   catch (e) { console.error("wa-send access check failed", e); return json({ error: "Could not check chat access" }, 503); }
   if (chat.status !== 200) return json({ error: chat.error }, chat.status);
   // Send from the thread's own number, to the thread's own phone, never values named in the body.
-  const account = chat.conversation?.account === "dubai" ? "dubai" : "eyad";
+  const account = chat.conversation?.account === "meta" ? "meta" : chat.conversation?.account === "dubai" ? "dubai" : "eyad";
   body.to = chat.to;
   try { if (!(await claimSend(body.clientRef as string, msgPatch))) return json({ error: "This message is already being sent" }, 409); }
   catch (e) { console.error("wa-send claim failed", e); return json({ error: "Could not reserve the message" }, 503); }
 
-  const { token } = await getCredentials(account);
+  if (account === "meta") return await sendViaMeta(body);
+
+  const { token } = await getCredentials(account as "dubai" | "eyad");
   if (!token) {
     await sbPatch("wa_messages", `id=eq.${encodeURIComponent(body.clientRef)}`, {
       status: "FAILED", error: "No Wasender token configured on the server.",

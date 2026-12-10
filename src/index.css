@@ -15023,3 +15023,41 @@ input[type="time"]::-webkit-calendar-picker-indicator { opacity: .9; cursor: poi
 /* Management KPI row: three cards */
 .kpi-cards.kpi-3 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .mh-trio.mh-trio-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Phone Home Overview: Booked / Customers read at the same weight as on the desktop KPI cards */
+.mh-hero .mh-trio.mh-trio-2 b { font-family: var(--font-display); font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; }
+.mh-hero .mh-trio.mh-trio-2 > div { gap: 4px; }
+
+/* Phone Home: the three desktop KPI cards, stacked and compact so the Performance Overview stays in view */
+@media (max-width: 767px) {
+  .mh-kpis { display: flex; flex-direction: column; gap: 10px; }
+  .mh-kpis .kpi-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #root .mh-kpis .st-card, #root .mh-kpis .st-card.st-big { min-height: 0; padding: 14px 16px; gap: 10px; }
+  #root .mh-kpis .st-card.st-big .st-v { font-size: 30px; }
+  #root .mh-kpis .st-card .st-body { margin-top: 0; }
+}
+
+/* Phone bottom bar: every tab is an icon with its name under it; the current one sits in a soft accent circle */
+@media (max-width: 767px) {
+  :root .bnav .bnav-pill .bnav-it { width: 62px; height: 52px; flex-direction: column; gap: 2px; border-radius: var(--rad-pill, 999px); background: none; color: var(--t3); }
+  :root .bnav .bnav-pill .bnav-it .mi { font-size: 22px; }
+  :root .bnav .bnav-pill .bnav-it .bnav-lbl { font-size: 10.5px; line-height: 1; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+  :root .bnav .bnav-pill .bnav-it.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+}
+:root[data-layout="rail"] .bnav-lbl { display: none; }
+
+/* Phone quick-access "+": the app's accent button (same as the Add buttons) and a menu in the same card style */
+@media (max-width: 767px) {
+  :root .bnav .bnav-add { background: var(--accent); color: var(--on-accent); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 38%, transparent); }
+  :root .bnav .bnav-add .mi { font-size: 28px; }
+  :root .bnav .bnav-add:active { transform: scale(.94); }
+  :root .bnav .bnav-menu { left: auto; right: 0; width: 232px; padding: 8px; border-radius: var(--rad-16, 16px); border: 1px solid var(--bd2); background: var(--surf); box-shadow: var(--sh-lg); display: grid; gap: 4px; }
+  :root .bnav .bnav-menu .umenu-item { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 10px; border-radius: var(--rad-12, 12px); background: none; color: var(--t1); font-size: 15px; font-weight: 500; }
+  :root .bnav .bnav-menu .umenu-item:active, :root .bnav .bnav-menu .umenu-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  :root .bnav .bnav-menu .umenu-item > .mi { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--rad-10, 10px); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 20px; }
+}
+
+/* Quieter "+": a soft accent circle (like the current-tab chip) instead of a solid bright fill */
+@media (max-width: 767px) {
+  :root .bnav .bnav-add { background: color-mix(in srgb, var(--accent) 20%, var(--surf)); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--bd2)); box-shadow: var(--sh-lg); }
+}

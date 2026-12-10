@@ -22,3 +22,4 @@
 .rg-sub { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; }
 .rg-all { background: none; border: 0; padding: 0; color: var(--bk-accent); font-size: 13px; cursor: pointer; }
 .rg-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.rg-n { font-style: normal; margin-left: 6px; font-family: var(--bk-mono, monospace); font-size: 12px; color: var(--bk-muted); }

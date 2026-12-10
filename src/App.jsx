@@ -379,7 +379,7 @@ function PageHero() {
   // Meta CAPI: the same button, reloading that page's own data (pageRefresh).
   if (view === 'metacapi' && pageRefresh && !phoneLeads) actions.push(<RefreshButton key="refresh" onClick={pageRefresh.run} busy={pageRefresh.busy} label="Refresh Meta CAPI" />); // phones: in the page's own header
   if (view === 'leads' && canSee(user, 'add_customer') && !phoneLeads) { // phones: in the page's tab row
-    actions.push(<button key="add-lead" className="btn btn-p" onClick={() => openModal('add-lead')}><Mi>add</Mi>Add Customer</button>);
+    actions.push(<button key="add-lead" className="btn btn-p" onClick={() => openModal('add-lead')}><Mi>add</Mi>Add</button>);
     actions.push(<button key="import" className="btn btn-g" onClick={() => openModal('import')}><Mi>upload</Mi>Import</button>);
   }
   // Duplicate checker button removed — dedup runs automatically on load/import.

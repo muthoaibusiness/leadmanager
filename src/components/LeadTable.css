@@ -338,3 +338,34 @@ img.lt-av { display: block; }
   :root #root .bk .lt-card .lt-table td .lt-st { color: var(--st) !important; background: color-mix(in srgb, var(--st) 15%, transparent) !important; border-radius: 4px !important; font-weight: 500; padding: 4px 12px !important; }
 }
 /* ds-allow-hardcode:end */
+
+/* ── Card rows on phones too: each lead is its own rounded card, status a soft tinted tag ── */
+/* ds-allow-hardcode:start */
+@media (max-width: 720px) {
+  .lt-st { --st: #94a3b8; }
+  .lt-st.s-new { --st: #8b7cf6; } .lt-st.s-contacted { --st: #60a5fa; } .lt-st.s-interested { --st: #2dd4bf; }
+  .lt-st.s-meeting_set { --st: #f59e0b; } .lt-st.s-site_visit_scheduled { --st: #fb923c; } .lt-st.s-site_visit_done { --st: #22d3ee; }
+  .lt-st.s-offer_sent { --st: #f472b6; } .lt-st.s-follow_up { --st: #818cf8; } .lt-st.s-negotiating { --st: #facc15; }
+  .lt-st.s-deal_closed_won { --st: #22c55e; } .lt-st.s-deal_closed_lost { --st: #ef4444; } .lt-st.s-not_interested { --st: #94a3b8; }
+  :root #root .bk .lt-card { background: transparent; border: 0; box-shadow: none; }
+  :root #root .bk .lt-card .lt-table tbody tr { height: calc(var(--lt-row) - var(--lt-gap-m, 7px)); margin-bottom: var(--lt-gap-m, 7px); border: 1px solid var(--bk-line); border-radius: var(--rad-12, 12px); background: var(--bk-surface); box-sizing: border-box; overflow: hidden; }
+  :root #root .bk .lt-card .lt-table tbody tr.sel { background: var(--bk-accent-soft); }
+  :root #root .bk .lt-card .lt-table td .lt-st { color: var(--st) !important; background: color-mix(in srgb, var(--st) 15%, transparent) !important; border: 0 !important; border-radius: 4px !important; text-transform: none !important; letter-spacing: 0 !important; font-family: var(--bk-body) !important; font-weight: 500; padding: 3px 10px !important; }
+  :root #root .bk .lt-card .lt-table td .lt-st .bk-dot { display: none !important; }
+}
+/* ds-allow-hardcode:end */
+@media (max-width: 720px) {
+  :root #root .bk .lt-card .lt-table tbody tr { border-radius: var(--rad-10, 10px); }
+  :root #root .bk .lt-card .lt-table tbody tr > td { border: 0 !important; }
+}
+@media (max-width: 720px) {
+  :root #root .bk .lt-card .lt-table td .lt-st { font-size: 12px; line-height: 1.25; padding: 2px 8px !important; }
+  :root #root .bk .lt-card .lt-table tbody tr { --lt-gap-m: 6px; }
+}
+
+/* Phones: name on top (it shortens with "…" when long), the full phone number under it, so the last digits are never cut */
+@media (max-width: 720px) {
+  :root #root .bk .lt-card .lt-table .lt-pn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; line-height: 1.15; align-items: center; }
+  :root #root .bk .lt-card .lt-table .lt-pn b { flex: none; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  :root #root .bk .lt-card .lt-table .lt-pn .rqx-mono { flex: none; overflow: visible; text-overflow: clip; white-space: nowrap; font-size: 12px; letter-spacing: 0; }
+}

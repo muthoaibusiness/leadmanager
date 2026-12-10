@@ -13,7 +13,7 @@ import useLeadBook from '../../hooks/useLeadBook.js';
 import { avc, ini } from '../../lib/helpers.js';
 import {
   waLoadConversations, waLoadMessages, waMarkRead, waSendMessage, waRetry, waFetchAvatar,
-  waSubscribe, matchLead, mergeStatus, isChatAdmin, waSeesAllChats, isLeadAssignedOrForwardedTo, waAiState,
+  waSubscribe, matchLead, mergeStatus, isChatAdmin, waSeesAllChats, waSeesMetaChats, isLeadAssignedOrForwardedTo, waAiState,
 } from '../../lib/wa.js';
 import { groupByNumber, mergeThreads } from '../../lib/waGroup.js';
 import '../booking/ShopBooking.css';
@@ -57,6 +57,7 @@ export default function ConversationsView() {
   // Someone who sees only their own leads' chats needs those leads on hand to match threads
   // to them (db.leads is only a cache of what has been looked at).
   const seesAll = waSeesAllChats(user);
+  const metaAll = waSeesMetaChats(user); // 'Meta chats' grant: every Meta thread, not the other numbers
   useLeadBook(!seesAll);
   const leads = useMemo(() => {
     void dbVersion; // recompute when a mutation bumps the DB version
@@ -68,11 +69,9 @@ export default function ConversationsView() {
   // One row per customer: the phone thread and the LID thread of the same number are
   // folded together (lib/waGroup.js). The stored threads stay separate.
   const visibleConvs = useMemo(() => {
-    const allowed = seesAll ? convs : convs.filter(c => isLeadAssignedOrForwardedTo(leadFor(c), user));
+    const allowed = seesAll ? convs : convs.filter(c => (metaAll && c.account === 'meta') || isLeadAssignedOrForwardedTo(leadFor(c), user));
     return groupByNumber(allowed);
-  }, [convs, user, leads, seesAll]); // eslint-disable-line react-hooks/exhaustive-deps -- leadFor reads `leads`
-  // The Mine tab: threads whose lead is assigned to the viewer.
-  const isMine = useCallback((c) => leadFor(c)?.assignedTo === user?.id, [leads, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- leadFor reads `leads`
+  }, [convs, user, leads, seesAll, metaAll]); // eslint-disable-line react-hooks/exhaustive-deps -- leadFor reads `leads`
 
   // The open customer, whichever of their threads the id names.
   const active = useMemo(() => visibleConvs.find(c => c.id === activeId || c.memberIds.includes(activeId)) || null, [visibleConvs, activeId]);
@@ -340,7 +339,6 @@ export default function ConversationsView() {
           canLoadMore={canLoadMore}
           loadingMore={loadingMore}
           onLoadMore={loadMoreConvs}
-          isMine={isMine}
         />
 
         <section className="wa-main">

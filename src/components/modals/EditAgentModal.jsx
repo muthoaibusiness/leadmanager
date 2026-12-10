@@ -42,7 +42,6 @@ export default function EditAgentModal() {
   const [all, setAll] = useState(false);
   const [sel, setSel] = useState(() => new Set());
   const [feat, setFeat] = useState(() => new Set());
-  const [region, setRegion] = useState('');
 
   // `a` is the user object held in context, so its identity is stable until
   // the account is edited or swapped.
@@ -59,9 +58,7 @@ export default function EditAgentModal() {
   const projects = getProperties();
   const order = [...REGIONS.map(r => r[0]), 'Other'];
   const groups = order.map(r => ({ r, list: projects.filter(p => regionOf(p) === r) })).filter(g => g.list.length);
-  const cur = groups.find(g => g.r === region) || groups[0];
   const setMany = (list, on) => setSel(s => { const n = new Set(s); list.forEach(p => on ? n.add(p.id) : n.delete(p.id)); return n; });
-  const toggle = (id) => setSel(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleFeat = (k) => setFeat(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   // Each part is saved through its own path and reported truthfully: name and
@@ -110,6 +107,15 @@ export default function EditAgentModal() {
             <label className="pw-f"><span className="bk-cap">Phone</span><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+880 1XXX-XXXXXX" /></label>
           </div>
 
+          {isAdmin && (
+            <div className="acp acp-feat">
+              <div className="acp-feat-h">
+                <span className="bk-cap">Access <b className="acx-cnt">{feat.size} on</b></span>
+              </div>
+              <FeatureEditor value={feat} onToggle={toggleFeat} disabled={busy} />
+            </div>
+          )}
+
           {showProjects && (
             <div className="acp-feat">
               <div className="acp-feat-h">
@@ -117,40 +123,20 @@ export default function EditAgentModal() {
                 <label className="fx-row fx-inline"><span>All projects</span><input type="checkbox" role="switch" className="fx-sw" checked={all} onChange={() => setAll(v => !v)} /></label>
               </div>
               {!all && !projects.length && <span className="acx-muted">No projects yet.</span>}
-              {!all && cur && (
-                <>
-                  <div className="rg-tabs" role="tablist">
-                    {groups.map(g => (
-                      <button key={g.r} type="button" role="tab" aria-selected={g.r === cur.r} className={`rg-tab${g.r === cur.r ? ' on' : ''}`} onClick={() => setRegion(g.r)}>
-                        {g.r} <i>{g.list.filter(p => sel.has(p.id)).length}/{g.list.length}</i>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="rg-sub">
-                    <span className="bk-cap">{cur.r}</span>
-                    <button type="button" className="rg-all" onClick={() => setMany(cur.list, !cur.list.every(p => sel.has(p.id)))}>
-                      {cur.list.every(p => sel.has(p.id)) ? 'Clear' : 'Select all'}
-                    </button>
-                  </div>
-                  <div className="rg-list">
-                    {cur.list.map(p => (
-                      <label key={p.id} className={`fx-row${sel.has(p.id) ? ' on' : ''}`}>
-                        <span>{p.name}</span>
-                        <input type="checkbox" role="switch" className="fx-sw" checked={sel.has(p.id)} onChange={() => toggle(p.id)} />
+              {!all && (
+                <div className="rg-list">
+                  {groups.map(g => {
+                    const n = g.list.filter(p => sel.has(p.id)).length;
+                    const full = n === g.list.length;
+                    return (
+                      <label key={g.r} className={`fx-row${full ? " on" : ""}`}>
+                        <span>{g.r} <i className="rg-n">{n}/{g.list.length}</i></span>
+                        <input type="checkbox" role="switch" className="fx-sw" checked={full} onChange={() => setMany(g.list, !full)} />
                       </label>
-                    ))}
-                  </div>
-                </>
+                    );
+                  })}
+                </div>
               )}
-            </div>
-          )}
-
-          {isAdmin && (
-            <div className="acp acp-feat">
-              <div className="acp-feat-h">
-                <span className="bk-cap">Access <b className="acx-cnt">{feat.size} on</b></span>
-              </div>
-              <FeatureEditor value={feat} onToggle={toggleFeat} disabled={busy} />
             </div>
           )}
         </div>

@@ -9,7 +9,7 @@ import './FeatureEditor.css';
 
 const PAGE_KEYS = FEATURE_KEYS.filter(k => !DATA_KEYS.includes(k) && !HIDDEN_VIEWS.has(k));
 const GROUPS = [
-  ['Sales', ['dashboard', 'leads', 'add_customer', 'conversations', 'calendar', 'meeting', 'pipeline']],
+  ['Sales', ['dashboard', 'leads', 'add_customer', 'conversations', 'meta_chat', 'calendar', 'meeting', 'pipeline']],
   ['Projects', ['properties', 'booking', 'requests', 'inventory', 'publicproject']],
   ['Reports', ['reports', 'agentperf', 'perfreports', 'fbleads', 'metacapi']],
   ['Admin', ['team', 'accounts', 'relay', 'finance_approve', 'self_forward']],

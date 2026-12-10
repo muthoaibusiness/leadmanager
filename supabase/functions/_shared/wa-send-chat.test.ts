@@ -122,3 +122,16 @@ test("claimSend: two concurrent sends of one message, only one wins (no double W
   assert.deepEqual([a, b].sort(), [false, true]);
   assert.equal(status, "SENDING");
 });
+
+test("the meta_chat grant opens every Meta thread of the company, and only Meta threads", async () => {
+  const metaConv = conv({ id: "meta:8801711111111@s.whatsapp.net", account: "meta", lead_id: null });
+  const m = msg({ conversation_id: metaConv.id, sent_by: "mj" });
+  const granted = who({ id: "mj", allowed_features: ["dashboard", "meta_chat"] });
+  assert.equal(await status(granted, body({ conversationId: metaConv.id }), deps({ conv: metaConv, msg: m })), 200, "unlinked Meta thread");
+  const plain = who({ id: "mj", allowed_features: ["dashboard"] });
+  assert.equal(await status(plain, body({ conversationId: metaConv.id }), deps({ conv: metaConv, msg: m })), 403, "no grant");
+  // the same grant does not reach a Wasender thread of someone else's lead
+  assert.equal(await status(granted, body(), deps({ lead: lead({ assigned_to: "x" }), msg: msg({ sent_by: "mj" }) })), 403, "eyad thread stays closed");
+  // another company's Meta thread stays closed
+  assert.equal(await status(granted, body({ conversationId: metaConv.id }), deps({ conv: { ...metaConv, company_id: "c2" }, msg: m })), 403, "other company");
+});

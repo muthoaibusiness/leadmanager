@@ -205,7 +205,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bk-accent); }
     --mh-shadow: var(--bk-shadow); --mh-barbg: var(--bk-line); --mh-heat0: var(--bk-surface2); --mh-heat1: var(--bk-line); --mh-heat2: var(--bk-faint); --mh-heat3: var(--bk-accent);
   }
   .mh { font-family: var(--bk-body); }
-  .mh h1, .mh h2, .mh-card-t, .mh-big, .mh-num { font-family: var(--bk-display); }
+  .mh h1, .mh h2, .mh-card-t, .mh-big, .mh-num, .mh-hero .mh-trio b { font-family: var(--bk-display); }
   .mh-card { border: 1px solid var(--bk-line); }
 
   /* every page: two KPI cards a row, tighter cards, full-width filters */

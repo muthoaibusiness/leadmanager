@@ -60,3 +60,12 @@ export function metaResult(status: number, j: Row | null | undefined, token = ""
   const message = scrub(e?.error_user_msg || e?.error_data?.details || e?.message || `HTTP ${status}`).slice(0, 300);
   return { ok: false, kind, code: Number.isFinite(code) ? code : undefined, message };
 }
+
+// A file or picture by public https link (Meta fetches it). Audio takes no caption; a document keeps its file name.
+export function mediaPayload(to: string, kind: string, link: string, caption = "", filename = ""): Row {
+  const k = ["image", "video", "audio", "document", "sticker"].includes(kind) ? kind : "document";
+  const node: Row = { link };
+  if (caption && (k === "image" || k === "video" || k === "document")) node.caption = caption;
+  if (k === "document" && filename) node.filename = filename;
+  return { messaging_product: "whatsapp", recipient_type: "individual", to, type: k, [k]: node };
+}

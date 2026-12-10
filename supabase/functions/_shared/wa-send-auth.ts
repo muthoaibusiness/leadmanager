@@ -56,7 +56,9 @@ export async function checkWaSend(actor: ActorRow, body: Record<string, unknown>
       || (actor.role === "TEAM_LEAD" && !!actor.team_id && l.team_id === actor.team_id));
     // An unlinked thread: the UI matches it to a lead by phone, so the server does too.
     const held = lead ? holds(lead) : (await deps.leadsByPhone(normPhone(conv.phone))).some(holds);
-    if (!held) return no(403, "This lead is not assigned to you");
+    // The 'meta_chat' grant covers every thread on the Meta number (and only that number).
+    const metaAll = conv.account === "meta" && Array.isArray(actor.allowed_features) && actor.allowed_features.includes("meta_chat");
+    if (!held && !metaAll) return no(403, "This lead is not assigned to you");
   }
   const m = await deps.message(clientRef as string);
   if (!m) return no(404, "No such message");

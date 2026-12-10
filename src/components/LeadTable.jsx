@@ -55,7 +55,7 @@ function NextFollowCell({ lead }) {
   return (
     <div className="lt-two">
       <div style={{ minWidth: 0 }}>
-        <div className={`lt-date${has ? (late ? ' lt-late' : ' lt-fu-on') : ''}`} title={has ? fmtDateTimeAP(lead.nextFollowup) : undefined}>{has ? fmtRel(lead.nextFollowup) : '—'}</div>
+        <div className={`lt-date${has ? (late ? ' lt-late' : ' lt-fu-on') : ''}`} title={has ? fmtDateTimeAP(lead.nextFollowup) : undefined}>{has ? fmtRel(lead.nextFollowup, true) : '—'}</div>
         {late && <div className="lt-sub lt-late">overdue</div>}
       </div>
     </div>

@@ -72,13 +72,14 @@ export const canSeeDealValue = (user) => effectiveRole(user) !== ROLES.AGENT;
 export const maskDealValue = (text) => String(text || '').replace(/ — BDT [\d.,]+ ?(?:Cr|L|K|M)?/g, '');
 export const canUnitStatus = (user) => canSee(user, 'data_status');
 export const FEATURE_LABELS = {
-  dashboard: 'Home', leads: 'Leads', add_customer: 'Add Customer', conversations: 'Chats', calendar: 'Calendar', meeting: 'Meeting', pipeline: 'Pipeline', properties: 'Projects', booking: 'Booking',
+  dashboard: 'Home', leads: 'Leads', add_customer: 'Add Customer', conversations: 'Chats', meta_chat: 'Meta chats', calendar: 'Calendar', meeting: 'Meeting', pipeline: 'Pipeline', properties: 'Projects', booking: 'Booking',
   reports: 'Reports', agentperf: 'Performance', perfreports: 'Performance Reports', fbleads: 'Facebook Leads', requests: 'Requests', inventory: 'Inventory', finance_approve: 'Manage all budgets', team: 'Team',
   accounts: 'Users & Accounts', relay: 'WhatsApp Relay', aitrainer: 'AI Trainer', metacapi: 'Meta CAPI', publicproject: 'Public Project', self_forward: 'Self-forward leads',
   data_customers: 'Customer data', data_prices: 'Pricing data', data_status: 'Unit status changes',
 };
 // What a grant does when its label alone doesn't say it.
 export const FEATURE_HINTS = {
+  meta_chat: 'See and reply to every Meta WhatsApp thread (the official Cloud API number), not only the ones on their own leads. The Dubai and Eyad chats stay limited to their own leads; tick Chats instead for all numbers.',
   finance_approve: 'Manage all budgets: can edit, archive and restore budgets other people created, and add corrections to finance history. Without it, Inventory users change only their own budgets.',
   self_forward: 'Can forward a lead to themselves from the lead panel, without going through a Team Lead or Management. Meeting Agents always have this; grant it to anyone else who should too.',
   publicproject: 'Admin only: manage the public, shareable project page and preview what customers see.',

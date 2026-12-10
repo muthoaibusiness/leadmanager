@@ -11,6 +11,8 @@ export const NAV_SCOPES = {
   // WhatsApp chat is never granted by role — access comes from the allow-list in
   // wa_settings (or an explicit allowedFeatures grant). See waCanChat() in wa.js.
   conversations: [],
+  // Only the Meta WhatsApp threads (account 'meta'), all of them. Never by role: an admin ticks it per account.
+  meta_chat: [],
   calendar: ['AGENT', 'MEETING_AGENT', 'TEAM_LEAD', 'MANAGEMENT'],
   meeting: ['AGENT', 'MEETING_AGENT', 'TEAM_LEAD'],
   pipeline: ALL_ROLES,
@@ -62,7 +64,7 @@ export const NAV_SCOPES = {
 // people created (without it, only their own) and add corrections to finance
 // history. Checked again server-side by the finance Edge Function, which reads
 // the same allowed_features column.
-export const FEATURE_KEYS = ['dashboard', 'leads', 'add_customer', 'conversations', 'calendar', 'meeting', 'pipeline', 'properties', 'booking', 'reports', 'agentperf', 'perfreports', 'fbleads', 'requests', 'inventory', 'finance_approve', 'team', 'accounts', 'relay', 'aitrainer', 'metacapi', 'publicproject', 'self_forward', 'data_customers', 'data_prices', 'data_status'];
+export const FEATURE_KEYS = ['dashboard', 'leads', 'add_customer', 'conversations', 'meta_chat', 'calendar', 'meeting', 'pipeline', 'properties', 'booking', 'reports', 'agentperf', 'perfreports', 'fbleads', 'requests', 'inventory', 'finance_approve', 'team', 'accounts', 'relay', 'aitrainer', 'metacapi', 'publicproject', 'self_forward', 'data_customers', 'data_prices', 'data_status'];
 
 // The booking data grants. A list saved before they existed names none of them, so for
 // such a list they still follow the role (else saving it once would have stripped every
