@@ -93,7 +93,6 @@ export default function AccountsView() {
     const spec = {};
     teams.forEach(t => {
       spec['won:' + t.id] = { user, involved: true, extra: [eq('team_id', t.id), eq('status', 'DEAL_CLOSED_WON')] };
-      spec['act:' + t.id] = { user, involved: true, extra: [eq('team_id', t.id), 'status.not.in.(DEAL_CLOSED_WON,DEAL_CLOSED_LOST,NOT_INTERESTED)'] };
     });
     return spec;
   }, [user, teamKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,7 +188,6 @@ export default function AccountsView() {
               <div className="acx-dstats">
                 <div><b>{ag.length}</b><span>Agents</span></div>
                 {ex.length > 0 && <div><b>{ex.length}</b><span>Executive</span></div>}
-                <div><b>{num('act:' + team.id)}</b><span>Active leads</span></div>
                 <div><b className="acx-won">{num('won:' + team.id)}</b><span>Won</span></div>
               </div>
             </div>
@@ -206,8 +204,6 @@ export default function AccountsView() {
           </div>
         </div>
         <div className="acx-dft">
-          {u.email && <a className="bk-btn primary" href={`mailto:${u.email}`}><Mi>send</Mi>Send email</a>}
-          <button type="button" className="bk-btn" onClick={() => openLeads(u.id)}><Mi>person_search</Mi>Leads</button>
           <button type="button" className="bk-btn" onClick={() => { setEditUser(u); openModal('edit-agent'); }}><Mi>tune</Mi>Edit access</button>
           {!self && <button type="button" className="bk-btn acx-danger" onClick={() => { setDeleteUserId(u.id); openModal('del-user'); }}><Mi>delete</Mi>Delete</button>}
         </div>
@@ -248,6 +244,7 @@ export default function AccountsView() {
           ))}
         </div>
 
+        <div className="acx-toolbar">
         <div className="rqx-bar">
           <label className="bk-search rqx-search">
             <Mi>search</Mi>
@@ -268,7 +265,7 @@ export default function AccountsView() {
             <button type="button" className="bk-btn primary" onClick={() => { setCreateUserRoles([ROLES.TL]); openModal('create-user'); }}><Mi>add</Mi>Add user</button>
           </div>
         </div>
-
+        </div>
 
         <section className="rqx-card acx-card" aria-label="Users">
           {pageRows.length === 0 ? (

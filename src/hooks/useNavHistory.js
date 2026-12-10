@@ -13,6 +13,7 @@ import { HISTORY_MARK, DEFAULT_SNAP, pageKey, toHash, parseHash, pageLabel, pare
 // render (which entry this render belongs to) and written by the effects and
 // listeners below, never by React state, so it never costs a render.
 
+const APP_TITLE = 'WEPRO CRM';
 const FLUSH_MS = 300; // filter edits batch into one replaceState (Safari rate-limits them)
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}.${(seq++).toString(36)}`;
@@ -318,6 +319,10 @@ export default function useNavHistory({ boot, user, snap, apply, overlays, close
 
   // The header's breadcrumb. An ancestor crumb opens that page as a new entry.
   const trail = user ? trailOf(snap, user, db).map(t => ({ ...t, go: () => apply(t.snap) })) : [];
+
+  // The browser tab's title follows the page: "Leads | WEPRO CRM", the project's name inside a Booking project.
+  const title = user ? `${pageLabel(snap, db)} | ${APP_TITLE}` : APP_TITLE;
+  useEffect(() => { document.title = title; }, [title]);
 
   return { pageId: entry.id, back, trail };
 }

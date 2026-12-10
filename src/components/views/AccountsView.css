@@ -148,3 +148,13 @@
 .feat-hints { margin: 6px 0 4px; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; color: var(--bk-muted, inherit); }
 .feat-hints b { color: var(--bk-fg, inherit); font-weight: 600; }
 /* ds-allow-hardcode:end */
+
+/* Edit account: counts in the section titles, and the All projects switch beside them */
+.acx-cnt { margin-left: 8px; font-family: var(--bk-mono, monospace); font-weight: 600; letter-spacing: 0; color: var(--bk-accent); }
+.fx-inline { padding: 5px 10px; gap: 10px; font-size: 13.5px; color: var(--bk-fg); }
+
+/* Search and Add user share one row */
+.acx-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+.acx-toolbar .rqx-bar { flex: 1 1 280px; min-width: 0; margin: 0; }
+.acx-toolbar .acx-acts { flex: 0 1 auto; margin: 0; }
+@media (max-width: 720px) { .acx-toolbar .acx-acts { width: 100%; } }

@@ -293,3 +293,48 @@ img.lt-av { display: block; }
   .lvx-tabs .lvx-imp { padding-left: 8px; padding-right: 8px; }
   .lvx-tabs .lvx-imp .lvx-imp-tx { display: none; }
 }
+
+/* ── Card rows (computers): every lead is its own rounded card on a soft header bar; the status is a
+   soft tinted pill (no dot, no outline). Same row height share as before: the 6px gap comes off each td. ── */
+/* ds-allow-hardcode:start */
+@media (min-width: 721px) {
+  :root #root .bk .lt-card { background: transparent; border: 0; box-shadow: none; }
+  :root #root .bk .lt-card .lt-table { border-collapse: separate; border-spacing: 0 var(--lt-gap, 12px); margin: calc(var(--lt-gap, 12px) * -1) 0 0; }
+  :root #root .bk .lt-card .lt-table th { background: color-mix(in srgb, var(--bk-fg) 5%, var(--bk-surface)); border: 0; height: 40px; font-weight: 600; letter-spacing: 0; color: var(--bk-muted); text-align: center; }
+  :root #root .bk .lt-card .lt-table th:first-child { border-radius: var(--rad-10, 10px) 0 0 var(--rad-10, 10px); }
+  :root #root .bk .lt-card .lt-table th:last-child { border-radius: 0 var(--rad-10, 10px) var(--rad-10, 10px) 0; }
+  :root #root .bk .lt-card .lt-table td { height: calc(var(--lt-row) - var(--lt-gap, 12px) - 1.2px); border: 0; border-top: 1px solid var(--bk-line); border-bottom: 1px solid var(--bk-line); background: var(--bk-surface); text-align: center; }
+  :root #root .bk .lt-card .lt-table td:first-child { border-left: 1px solid var(--bk-line); border-radius: var(--rad-10, 10px) 0 0 var(--rad-10, 10px); }
+  :root #root .bk .lt-card .lt-table td:last-child { border-right: 1px solid var(--bk-line); border-radius: 0 var(--rad-10, 10px) var(--rad-10, 10px) 0; }
+  :root #root .bk .lt-card .lt-table tbody tr:nth-child(even) td { background: var(--bk-surface); }
+  :root #root .bk .lt-card .lt-table tbody tr:hover td { background: color-mix(in srgb, var(--bk-accent) 7%, var(--bk-surface)); border-color: color-mix(in srgb, var(--bk-accent) 35%, var(--bk-line)); }
+  :root #root .bk .lt-card .lt-table tbody tr.sel td { background: var(--bk-accent-soft); }
+  :root #root .bk .lt-card .lt-table tbody tr.sel { box-shadow: none; }
+  /* the person stays left-aligned, like the reference's Customer column */
+  :root #root .bk .lt-card .lt-table th.lt-h0, :root #root .bk .lt-card .lt-table td.lt-c-person { text-align: left; padding-left: 14px; }
+  :root #root .bk .lt-card .lt-st { border: 0; background: color-mix(in srgb, currentColor 13%, transparent); padding: 3px 12px; font-size: 12.5px; }
+  :root #root .bk .lt-card .lt-st .bk-dot { display: none; }
+  :root #root .bk .lt-card .lt-pn { justify-items: start; }
+}
+/* ds-allow-hardcode:end */
+
+/* Status: a soft tinted pill (forced past the design and layout badge rules) */
+@media (min-width: 721px) {
+  :root #root .bk .lt-card .lt-table td .lt-st { border: 0 !important; background: color-mix(in srgb, currentColor 18%, transparent) !important; text-transform: none !important; letter-spacing: 0 !important; font-family: var(--bk-body) !important; font-weight: 600; padding: 4px 14px !important; border-radius: var(--rad-pill, 999px) !important; line-height: 1.3; }
+  :root #root .bk .lt-card .lt-table td .lt-st .bk-dot { display: none !important; }
+}
+@media (min-width: 768px) {
+  :root[data-layout] #root .bk .lt-card .lt-table { border-spacing: 0 var(--lt-gap, 12px); }
+}
+
+/* Status pill: its own hue per stage, soft tint behind, rounded corners (not a full pill) */
+/* ds-allow-hardcode:start */
+@media (min-width: 721px) {
+  .lt-st { --st: #94a3b8; }
+  .lt-st.s-new { --st: #8b7cf6; } .lt-st.s-contacted { --st: #60a5fa; } .lt-st.s-interested { --st: #2dd4bf; }
+  .lt-st.s-meeting_set { --st: #f59e0b; } .lt-st.s-site_visit_scheduled { --st: #fb923c; } .lt-st.s-site_visit_done { --st: #22d3ee; }
+  .lt-st.s-offer_sent { --st: #f472b6; } .lt-st.s-follow_up { --st: #818cf8; } .lt-st.s-negotiating { --st: #facc15; }
+  .lt-st.s-deal_closed_won { --st: #22c55e; } .lt-st.s-deal_closed_lost { --st: #ef4444; } .lt-st.s-not_interested { --st: #94a3b8; }
+  :root #root .bk .lt-card .lt-table td .lt-st { color: var(--st) !important; background: color-mix(in srgb, var(--st) 15%, transparent) !important; border-radius: 4px !important; font-weight: 500; padding: 4px 12px !important; }
+}
+/* ds-allow-hardcode:end */
