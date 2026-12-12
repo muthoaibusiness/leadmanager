@@ -36,7 +36,7 @@ export default function ChatSendPanel({ project, disabled, onSend }) {
     <section className="cvp-card cvp-send" aria-label="Send to client">
       <h4>Send</h4>
       {!project ? (
-        <p className="cvp-mu">Tag a project on this lead to send its brochure, plans and updates.</p>
+        <p className="cvp-mu">Tag a project above to send its brochure, plans and updates.</p>
       ) : (
         <div className="cvp-send-list">
           {SEND_KINDS.map(k => {

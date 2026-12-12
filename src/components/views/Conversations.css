@@ -282,3 +282,19 @@
   .lcm-side.bkm { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; width: min(320px, 100%); box-shadow: var(--bk-shadow); }
 }
 /* ds-allow-hardcode:end */
+
+/* The search field is one rounded box (.wa-search); the <input> inside it never draws its own
+   border, background or focus ring, so focus shows once, on the box, with its corners. */
+:root .cvx .wa-search { align-items: center; min-height: 44px; overflow: hidden; }
+:root .cvx .wa-search input,
+:root .cvx .wa-search input:hover,
+:root .cvx .wa-search input:focus,
+:root .cvx .wa-search input:focus-visible {
+  border: 0 !important; outline: 0 !important; box-shadow: none !important;
+  background: transparent !important; border-radius: 0; height: auto; min-height: 0; margin: 0;
+  -webkit-appearance: none; appearance: none;
+}
+:root .cvx .wa-search:focus-within { border-color: var(--bk-accent); }
+
+/* Project tag dropdown in the chat side pane */
+.cvx .cvp-sel { width: 100%; margin-top: 6px; min-height: 38px; padding: 0 10px; border: 1px solid var(--bdr, rgba(128,128,128,.3)); border-radius: var(--rad-10, 10px); background: var(--surf, transparent); color: var(--t1, inherit); font: inherit; font-size: 13px; }
