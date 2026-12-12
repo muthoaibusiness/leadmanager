@@ -48,14 +48,14 @@ export function fmtAgo(iso) {
 // How far a time is from now, either way: "just now", "5m ago", "3h ago",
 // "2d ago", "4mo ago", or "in 20m", "in 3h", "in 2d". The lead table shows this
 // and keeps the exact date and time for its tooltip.
-export function fmtRel(iso) {
+export function fmtRel(iso, bare = false) {
   if (!iso) return '';
   const ms = new Date(iso).getTime() - Date.now();
   if (!Number.isFinite(ms)) return '';
   const m = Math.floor(Math.abs(ms) / 60000);
   if (m < 1) return 'just now';
   const span = m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : m < 1440 * 60 ? Math.floor(m / 1440) + 'd' : Math.floor(m / 43200) + 'mo';
-  return ms > 0 ? 'in ' + span : span + ' ago';
+  return ms > 0 ? (bare ? span : 'in ' + span) : span + ' ago';
 }
 
 // Long form of fmtAgo, for the freshness line under a KPI value: "3 hours ago"
@@ -74,6 +74,14 @@ export function fmtAgoLong(iso) {
   const d = Math.floor(h / 24);
   if (d <= 30) return plural(d, 'day');
   return fmtD(iso);
+}
+
+// A phone number as plain digits for display: no "+", spaces, dashes or
+// brackets. Customer numbers are typed in by hand, so the same field holds
+// "01678-001279", "+1 (617) 202-8574" and "01815232480". The stored value is
+// not changed; this is only how it is shown.
+export function phoneDigits(raw) {
+  return String(raw ?? '').replace(/\D/g, '');
 }
 
 export function fmtBDT(n) {

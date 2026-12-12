@@ -936,3 +936,21 @@
 .bkd-pk-th { display: grid; place-items: center; aspect-ratio: 1 / 1; background: #fff; border-radius: var(--rad-6, 6px); overflow: hidden; }
 .bkd-pk-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 .bkd-pk-no { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--bk-muted); }
+
+/* ── A low tile on the floor plan keeps its name and its size on one line ── */
+.bk-cell.one-line { flex-direction: row; align-items: center; justify-content: flex-start; gap: .6cqw; padding-top: 0; padding-bottom: 0; }
+.bk-cell.one-line > span { flex: none; max-width: 100%; }
+.bk-cell.one-line .bk-cell-m { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── The unit pop-up shown while the mouse is over a tile (UnitTip.jsx) ── */
+.bk-utip { position: fixed; z-index: 1000; pointer-events: none; box-sizing: border-box; padding: 12px 14px; border-radius: var(--rad-10, 10px); background: var(--bk-surface, var(--surf)); color: var(--bk-fg, var(--t1)); border: 1px solid var(--bk-line, var(--bd)); box-shadow: 0 10px 30px rgb(0 0 0 / .35); font-size: 13px; line-height: 1.35; }
+.bk-utip-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bk-utip-h b { font-family: var(--bk-mono, monospace); font-size: 15px; font-weight: 600; }
+.bk-utip-st { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: var(--rad-pill, 999px); background: var(--bk-surface2, var(--surf2)); color: var(--bk-muted, var(--t2)); white-space: nowrap; }
+.bk-utip-st.s-available { color: var(--bk-accent, var(--accent)); }
+.bk-utip-st.s-hold { color: var(--bk-held, var(--orange)); }
+.bk-utip-f, .bk-utip-t { margin-top: 3px; font-size: 12px; color: var(--bk-muted, var(--t2)); }
+.bk-utip dl { margin: 9px 0 0; display: grid; gap: 4px; }
+.bk-utip dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.bk-utip dt { color: var(--bk-muted, var(--t2)); }
+.bk-utip dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

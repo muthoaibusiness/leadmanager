@@ -46,9 +46,9 @@ export default function BottomNav({ inert }) {
   // Quick actions, each under the same gate as the button it mirrors elsewhere
   // (the page hero's Add Customer / Import / Add Agent, the chat and profile pages).
   const actions = [
-    canSee(user, 'add_customer') && { key: 'add-lead', ico: 'person_add', lbl: 'Add Customer', run: () => openModal('add-lead') },
+    canSee(user, 'add_customer') && { key: 'add-lead', ico: 'person_add', lbl: 'Add', run: () => openModal('add-lead') },
     canSee(user, 'add_customer') && { key: 'import', ico: 'upload', lbl: 'Import', run: () => openModal('import') },
-    user.role === ROLES.TL && { key: 'add-agent', ico: 'group_add', lbl: 'Add Agent', run: () => { setCreateUserRoles([ROLES.AGENT, ROLES.MA, ROLES.EXEC]); openModal('create-user'); } },
+    user.role === ROLES.TL && { key: 'add-agent', ico: 'group_add', lbl: 'Add Agent', run: () => { setCreateUserRoles([ROLES.AGENT]); openModal('create-user'); } },
     chatOk && { key: 'chat', ico: 'forum', lbl: 'New Chat', run: () => nav('conversations') },
     canSee(user, 'profile') && { key: 'profile', ico: 'settings', lbl: 'Settings', run: () => nav('profile') },
   ].filter(Boolean);
@@ -68,7 +68,8 @@ export default function BottomNav({ inert }) {
     return (
       <button key={k} type="button" className={`bnav-it${on ? ' on' : ''}`} onClick={() => nav(k)}
         aria-current={on ? 'page' : undefined} aria-label={NAV_META[k].lbl} title={NAV_META[k].lbl}>
-        <NavIcon name={NAV_META[k].ico} />
+        <NavIcon name={k === 'leads' ? 'groups' : NAV_META[k].ico} />
+        <span className="bnav-lbl">{NAV_META[k].lbl}</span>
         {badge > 0 && <span className="bnav-badge">{badge > 99 ? '99+' : badge}</span>}
       </button>
     );

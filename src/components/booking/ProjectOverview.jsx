@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext.jsx';
 import { countLeads, getHoldRequests } from '../../lib/db.js';
 import { unitSize, unitPrice, projectKey, maskRequest } from '../../lib/projects.js';
 import { canCustomers, canPrices } from '../../lib/constants.js';
+import { phoneDigits } from '../../lib/helpers.js';
 import { loadProjectDocLog } from '../../lib/shopDocs.js';
 import { shortCode } from '../../lib/floorText.js';
 import Pager from './Pager.jsx';
@@ -93,7 +94,7 @@ function OverviewBody({ k, sold, held, holds, seeCust, seePrice }) {
                 <tr key={u.id}>
                   <td><span className="pov-u" title={u.id}>{shortCode(u.id)}</span></td>
                   <td>{u.clientName || <span className="pov-mu">Not recorded</span>}</td>
-                  <td className="mono">{u.clientPhone || u.sheet?.phone || '—'}{u.sheet?.phone2 && <><br />{u.sheet.phone2}</>}</td>
+                  <td className="mono">{phoneDigits(u.clientPhone || u.sheet?.phone) || '—'}{u.sheet?.phone2 && <><br />{phoneDigits(u.sheet.phone2)}</>}</td>
                   <td className="mono r">{u.size ? u.size.toLocaleString('en-US') : '—'}</td>
                   {cols.map(([key]) => <td key={key} className="mono r">{num(u.sheet?.[key])}</td>)}
                   <td>{u.sheet?.soldBy ? <UserHover id={u.sheet.soldById} name={u.sheet.soldBy} role="Salesperson" /> : <span className="pov-mu">—</span>}</td>

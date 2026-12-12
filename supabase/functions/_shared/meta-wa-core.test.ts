@@ -52,3 +52,15 @@ test("Meta's answers fall into the few kinds that need different action", () => 
   assert.equal(metaResult(400, { error: { code: 100, error_data: { code: 132001 } } }).kind, "template");
   assert.equal(metaResult(200, { messages: [] }).ok, false);
 });
+
+test("mediaPayload: link, caption only where Meta allows it, document keeps its file name", async () => {
+  const { mediaPayload } = await import("./meta-wa-core.ts");
+  const img = mediaPayload("8801700000000", "image", "https://x/y.jpg", "hi") as any;
+  assert.equal(img.type, "image");
+  assert.deepEqual(img.image, { link: "https://x/y.jpg", caption: "hi" });
+  const aud = mediaPayload("8801700000000", "audio", "https://x/a.ogg", "ignored") as any;
+  assert.deepEqual(aud.audio, { link: "https://x/a.ogg" });
+  const doc = mediaPayload("8801700000000", "document", "https://x/f.pdf", "", "f.pdf") as any;
+  assert.deepEqual(doc.document, { link: "https://x/f.pdf", filename: "f.pdf" });
+  assert.equal((mediaPayload("8801700000000", "weird", "https://x/z") as any).type, "document");
+});

@@ -18,8 +18,8 @@ import { rlabel } from '../../../../src/lib/helpers.js';
 
 // Copied from AccountsView.jsx (module constants there, not in src/lib).
 const ROLE_FILTER_OPTS = [
-  { v: ROLES.AGENT, l: 'Agent' }, { v: ROLES.MA, l: 'Meeting Agent' }, { v: ROLES.TL, l: 'Team Lead' },
-  { v: ROLES.MGMT, l: 'Management' }, { v: ROLES.EXEC, l: 'Executive' },
+  { v: ROLES.AGENT, l: 'Agent' }, { v: ROLES.TL, l: 'Team Lead' },
+  { v: ROLES.MGMT, l: 'Management' },
 ];
 const ROLE_ORDER = { TEAM_LEAD: 0, AGENT: 1, MEETING_AGENT: 1, EXECUTIVE: 2, MANAGEMENT: 3 };
 const SENIORITY = { MANAGEMENT: 0, TEAM_LEAD: 1, AGENT: 2, MEETING_AGENT: 2, EXECUTIVE: 3 };

@@ -4,7 +4,7 @@ import AdSourceCard from './AdSourceCard.jsx';
 import ChatSendPanel from './ChatSendPanel.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { addLeadFn } from '../../lib/db.js';
-import { waLinkLead } from '../../lib/wa.js';
+import { waLinkLead, waSeesMetaChats } from '../../lib/wa.js';
 import { projectForLead } from '../../lib/projectSend.js';
 import { avc, ini, fmtBDT, leadDisplayStatus, srclabel } from '../../lib/helpers.js';
 
@@ -14,22 +14,28 @@ import { avc, ini, fmtBDT, leadDisplayStatus, srclabel } from '../../lib/helpers
 export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisabled, onOpenLead }) {
   const { user, setPanLead, showToast } = useApp();
   const [creating, setCreating] = useState(false);
+  const isMeta = conv?.account === 'meta';
+  // On a Meta thread only an account with the 'Meta chats' grant (Mehjabeen) may add it to the CRM.
+  const canAdd = !isMeta || waSeesMetaChats(user);
 
   if (!conv) return null;
 
   const createLead = async () => {
+    // A lead without an owner or company can never be messaged (wa-send answers 403), so refuse to make one.
+    if (!user?.id || !user?.companyId) { showToast('Your session has no company yet. Sign out and in again, then retry.', 'err'); return; }
     setCreating(true);
     try {
-      // Ads are the only automatic non-manual source we can attribute here.
-      const source = conv.source === 'AD' ? 'WHATSAPP_ADS' : 'PERSONAL';
-      const id = addLeadFn(
+      // Ads and the Meta number are the sources we can attribute here; the rest is manual.
+      const source = conv.source === 'AD' || isMeta ? 'WHATSAPP_ADS' : 'PERSONAL';
+      // addLeadFn is async and answers { ok, id }; an existing lead with this number comes back as ok too.
+      const res = await addLeadFn(
         conv.name || conv.phone, conv.phone, null, '', null, '—',
         source, conv.adMeta?.title || '', 0, '', '', user
       );
-      if (!id) { showToast('Could not create a lead — invalid phone number.', 'err'); return; }
-      await waLinkLead(conv.id, id);
-      onLinked?.(id);
-      showToast('Lead created and linked.', 'ok');
+      if (!res?.ok || !res.id) { showToast(res?.invalid ? 'Could not create a lead — invalid phone number.' : 'Could not create the lead. Try again.', 'err'); return; }
+      await waLinkLead(conv.id, res.id);
+      onLinked?.(res.id);
+      showToast('Added to CRM as a lead.', 'ok');
     } finally {
       setCreating(false);
     }
@@ -52,9 +58,9 @@ export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisable
         {ds && <span className={`bdg ${ds.cls}`}>{ds.label}</span>}
         {lead ? (
           <button type="button" className="cvp-link" onClick={() => { onOpenLead?.(); setPanLead(lead.id); }}><Mi>open_in_new</Mi>Open lead{lead.assignedToName ? ` · ${lead.assignedToName}` : ''}</button>
-        ) : (
-          <button type="button" className="cvp-link" disabled={creating} onClick={createLead}><Mi>person_add</Mi>{creating ? 'Creating…' : 'No lead for this number. Create one'}</button>
-        )}
+        ) : canAdd ? (
+          <button type="button" className="cvp-link" disabled={creating} onClick={createLead}><Mi>person_add</Mi>{creating ? 'Adding…' : isMeta ? 'Add to CRM as lead' : 'No lead for this number. Create one'}</button>
+        ) : null}
       </section>
 
       {lead && (

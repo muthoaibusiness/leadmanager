@@ -1,31 +1,54 @@
-import Mi from './Mi.jsx';
-import { FEATURE_KEYS, DATA_KEYS, FEATURE_LABELS, FEATURE_HINTS, ROLES, HIDDEN_VIEWS } from '../lib/constants.js';
+import { useState } from "react";
+import { FEATURE_KEYS, DATA_KEYS, FEATURE_LABELS, FEATURE_HINTS, HIDDEN_VIEWS } from '../lib/constants.js';
+import './FeatureEditor.css';
 
-// The one feature-access checklist, used by EditAgentModal and the Access
-// Management tab. `value` is the set being edited (initialFeatures in
-// constants.js seeds it); the caller saves it through accessAdmin.setFeatures,
-// so the server applies the same rules (access-rules.js) the labels describe.
+// The one feature-access editor, used by EditAgentModal and the Access Management tab: a switch per
+// feature, in groups. `value` is the set being edited (initialFeatures in constants.js seeds it); the
+// caller saves it through accessAdmin.setFeatures, so the server applies the same rules
+// (access-rules.js). The long explanations are the switches' tooltips, not text on the page.
 
-const PAGES = FEATURE_KEYS.filter(k => !DATA_KEYS.includes(k) && !HIDDEN_VIEWS.has(k));
+const PAGE_KEYS = FEATURE_KEYS.filter(k => !DATA_KEYS.includes(k) && !HIDDEN_VIEWS.has(k));
+const GROUPS = [
+  ['Sales', ['dashboard', 'leads', 'add_customer', 'conversations', 'meta_chat', 'calendar', 'meeting', 'pipeline']],
+  ['Projects', ['properties', 'booking', 'requests', 'inventory', 'publicproject']],
+  ['Reports', ['reports', 'agentperf', 'perfreports', 'fbleads', 'metacapi']],
+  ['Admin', ['team', 'accounts', 'relay', 'finance_approve', 'self_forward']],
+];
+const grouped = new Set(GROUPS.flatMap(([, ks]) => ks));
+const ALL_GROUPS = [
+  ['Booking data', DATA_KEYS],
+  ...GROUPS.map(([n, ks]) => [n, ks.filter(k => PAGE_KEYS.includes(k))]),
+  ['More', PAGE_KEYS.filter(k => !grouped.has(k))],
+].filter(([, ks]) => ks.length);
 
-export default function FeatureEditor({ value, onToggle, role, disabled = false }) {
-  const chip = (k) => (
-    <button key={k} type="button" className={`feat-chip${value.has(k) ? ' on' : ''}`} aria-pressed={value.has(k)}
-      disabled={disabled} onClick={() => onToggle(k)} title={FEATURE_HINTS[k]}>
-      <Mi aria-hidden="true">{value.has(k) ? 'check_box' : 'check_box_outline_blank'}</Mi>{FEATURE_LABELS[k] || k}
-    </button>
-  );
+export default function FeatureEditor({ value, onToggle, disabled = false }) {
+  const [tab, setTab] = useState(ALL_GROUPS[0][0]);
+  const [name, keys] = ALL_GROUPS.find(g => g[0] === tab) || ALL_GROUPS[0];
+  const on = keys.filter(k => value.has(k)).length;
+  const allOn = on === keys.length;
   return (
-    <>
-      <span className="bk-cap feat-sub">Booking data</span>
-      <div className="feat-grid" role="group" aria-label="Booking data access">{DATA_KEYS.map(chip)}</div>
-      <ul className="feat-hints">{DATA_KEYS.map(k => <li key={k}><b>{FEATURE_LABELS[k]}:</b> {FEATURE_HINTS[k]}</li>)}</ul>
-      <span className="bk-cap feat-sub">Pages</span>
-      <div className="feat-grid" role="group" aria-label="Feature access">
-        {PAGES.map(chip)}
+    <div className="fx">
+      <div className="rg-tabs" role="tablist">
+        {ALL_GROUPS.map(([n, ks]) => (
+          <button key={n} type="button" role="tab" aria-selected={n === name} className={`rg-tab${n === name ? " on" : ""}`} onClick={() => setTab(n)}>
+            {n} <i>{ks.filter(k => value.has(k)).length}/{ks.length}</i>
+          </button>
+        ))}
       </div>
-      <div className="ea-count">{role === ROLES.EXEC ? 'Executive: no defaults. Grant features explicitly.' :'Pre-filled with role defaults. Check to grant, uncheck to restrict.'}</div>
-      <div className="ea-count">{FEATURE_HINTS.finance_approve}</div>
-    </>
+      {!disabled && (
+        <div className="rg-sub">
+          <span className="bk-cap">{name}</span>
+          <button type="button" className="rg-all" onClick={() => keys.forEach(k => { if (value.has(k) === allOn) onToggle(k); })}>{allOn ? "Clear" : "Select all"}</button>
+        </div>
+      )}
+      <div className="rg-list">
+        {keys.map(k => (
+          <label key={k} className={`fx-row${value.has(k) ? " on" : ""}${disabled ? " off" : ""}`} title={FEATURE_HINTS[k] || undefined}>
+            <span>{FEATURE_LABELS[k] || k}</span>
+            <input type="checkbox" role="switch" className="fx-sw" checked={value.has(k)} disabled={disabled} onChange={() => onToggle(k)} />
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }

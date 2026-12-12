@@ -1,11 +1,11 @@
+import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
-import { getLeads, getBookings } from '../../lib/db.js';
+import { countLeads, fetchLeadBook } from '../../lib/db.js';
 import { fmtBDT } from '../../lib/helpers.js';
-import useLeadBook from '../../hooks/useLeadBook.js';
 import { planProjects } from '../../lib/projects.js';
 import { customerRows } from '../../lib/customers.js';
 import StatTrend from '../StatTrend.jsx';
-import { Ring, Meter, PeriodSelect, CustomRange } from './MobileBits.jsx';
+import { PeriodSelect, CustomRange } from './MobileBits.jsx';
 
 // The headline KPIs — Total Value, Customers, Win Rate — as
 // one row of StatTrend cards on the Management Home. The row scopes itself to
@@ -24,26 +24,38 @@ const alive = (arr) => arr.filter(v => v > 0).length >= 2;
 // total value won with the card's change line, booked / customers, and the
 // win rate as a ring. Nothing is counted differently.
 export default function KpiRow({ variant }) {
-  useLeadBook(); // the row reduces over the scope's leads; they are not in the boot load
   const { user, dateRange, dbVersion } = useApp();
   void dbVersion; // re-read the store when a save or realtime changes it
 
-  const leads = getLeads(user, { involved: true });
-  const leadIds = new Set(leads.map(l => l.id));
-  const inRange = (arr) => {
-    if (!dateRange?.range) return arr;
-    const { start, end } = dateRange.range;
-    return arr.filter(l => { const d = new Date(l.createdAt); return d >= start && d <= end; });
-  };
-  const scoped = inRange(leads);
-  const won = scoped.filter(l => l.status === 'DEAL_CLOSED_WON');
-  const lost = scoped.filter(l => l.status === 'DEAL_CLOSED_LOST');
-  const closedList = [...won, ...lost];
-  const wr = closedList.length ? Math.round(won.length / closedList.length * 100) : 0;
-
-  // Bookings on this scope's leads, minus the dead ones.
-  const bookings = getBookings().filter(b => leadIds.has(b.leadId) && !['EXPIRED', 'CANCELLED'].includes(b.status));
-  const booked = bookings.reduce((s, b) => s + (b.total || 0), 0);
+  // Win Rate needs only the two closed counts, so it asks the server for those (two small count
+  // requests) instead of downloading every lead first. The graph needs the closed leads themselves
+  // (a few dozen rows), fetched the same way. Both are scoped like the lists (user, involved).
+  const rk = dateRange?.range ? `${+dateRange.range.start}|${+dateRange.range.end}` : "";
+  const [wl, setWl] = useState(null); // { won, lost } for the selected range; null = still loading
+  const [closed, setClosed] = useState([]); // closed leads, for the dots graph
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let alive = true;
+    const r = dateRange?.range;
+    const base = { user, involved: true, ...(r ? { start: r.start, end: r.end } : {}) };
+    Promise.all([
+      countLeads({ ...base, status: "DEAL_CLOSED_WON" }),
+      countLeads({ ...base, status: "DEAL_CLOSED_LOST" }),
+    ]).then(([won, lost]) => { if (alive && won != null && lost != null) setWl({ won, lost }); });
+    return () => { alive = false; };
+  // rk stands for the range; dateRange itself is a new object on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, rk, dbVersion]);
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let alive = true;
+    fetchLeadBook(user, { extra: ["status.in.(DEAL_CLOSED_WON,DEAL_CLOSED_LOST)"] })
+      .then(rows => { if (alive) setClosed(rows || []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [user]);
+  const wonN = wl ? wl.won : 0, lostN = wl ? wl.lost : 0;
+  const wr = wl && wonN + lostN ? Math.round(wonN / (wonN + lostN) * 100) : 0;
 
   // ── time buckets ──
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
@@ -66,7 +78,7 @@ export default function KpiRow({ variant }) {
     return { points: bucketsOf(12, 'month').map(sumIn(rows, at, val)), window: '12-month trend' };
   };
   const at = (k) => (r) => (r[k] ? new Date(r[k]) : null);
-  const closedGraph = withShape(14, leads.filter(l => l.status === 'DEAL_CLOSED_WON' || l.status === 'DEAL_CLOSED_LOST'), at('updatedAt'), () => 1);
+  const closedGraph = withShape(14, closed, at('updatedAt'), () => 1);
 
   // Total Value and Customers are the all-time totals of the Customers page: every sold
   // unit's buyer, and the sum of their total values. They come from the units (the same
@@ -77,32 +89,25 @@ export default function KpiRow({ variant }) {
   const customers = sold.length;
 
   const cards = [
-    { label: 'Total Value', value: fmtBDT(rev), sub: 'all sold units', kind: 'pill', pct: 100, icon: 'taka' },
-    { label: 'Customers', value: customers, sub: 'total customers', kind: 'pill', pct: 100, icon: 'up' },
-    { label: 'Win Rate', value: wr + '%', sub: `${won.length} won · ${lost.length} lost${closedGraph.window ? ' · ' + closedGraph.window.replace('-', '').replace('week trend', 'w').replace('month trend', 'm') : ''}`, points: closedGraph.points, kind: 'dots', icon: 'refresh' },
+    // All-time totals have no trend to draw, so these two carry no graphic (they
+    // used to show a capsule "filled" to a fixed 100%, which meant nothing) and
+    // no sub-line: just the label and a big number.
+    { label: 'Total Value', value: fmtBDT(rev), icon: 'taka', big: true },
+    { label: 'Total Customers', value: customers, icon: 'up', big: true },
+    { label: 'Win Rate', value: wl ? wr + '%' : '…', sub: wl ? `${wonN} won · ${lostN} lost` : '', points: closedGraph.points, kind: 'dots', icon: 'refresh' },
   ];
 
   if (variant === 'hero') {
+    // Phone Home: the same three cards as the desktop, stacked, with the period control above them.
     return (
-      <section className="mh-card mh-hero" aria-label="Overview">
+      <section className="mh-kpis" aria-label="Overview">
         <div className="mh-hero-top">
           <span className="mh-ttl">Overview</span>
           <PeriodSelect />
         </div>
         <CustomRange />
-        <div className="mh-big">
-          <span className="mh-lbl">Total value</span>
-          <span className="mh-num">{fmtBDT(rev)}</span>
-        </div>
-        <div className="mh-trio mh-trio-2">
-          <div><span className="mh-lbl">Booked</span><b>{fmtBDT(booked)}</b></div>
-          <div><span className="mh-lbl">Customers</span><b>{customers}</b></div>
-        </div>
-        <div className="mh-hero-foot">
-          <Ring pct={wr} label={`Win rate ${wr} percent`} />
-          <div className="mh-meters mh-meters-row">
-            <Meter label="Win rate" value={`${won.length} won · ${lost.length} lost`} pct={wr} />
-          </div>
+        <div className="grid-4 kpi-cards kpi-3">
+          {cards.map((c, i) => <StatTrend key={i} {...c} />)}
         </div>
       </section>
     );

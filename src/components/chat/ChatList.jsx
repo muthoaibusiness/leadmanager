@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import Mi from '../Mi.jsx';
 import { avc, ini } from '../../lib/helpers.js';
-import { WA_ACCOUNTS, WA_ACCOUNT_LABEL } from '../../lib/wa.js';
 
 const fmtWhen = (iso) => {
   if (!iso) return '';
@@ -17,38 +16,23 @@ const fmtWhen = (iso) => {
 
 // Conversation rail. Ordering is driven purely by last_message_at, so a realtime
 // insert naturally lifts its thread to the top without extra bookkeeping.
-// `isMine(c)`: the thread's lead is assigned to the viewer (the Mine tab). Without it there is no
-// Mine tab, only Unread and All.
-export default function ChatList({ conversations, activeId, onSelect, connState, loading, canLoadMore, loadingMore, onLoadMore, isMine = null }) {
+export default function ChatList({ conversations, activeId, onSelect, connState, loading, canLoadMore, loadingMore, onLoadMore }) {
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState(isMine ? 'mine' : 'all');
+  const [tab, setTab] = useState('all');
   const onlyUnread = tab === 'unread';
-  const [account, setAccount] = useState('all');
-
-  // Which WhatsApp numbers the viewer has threads on; the picker only shows
-  // when there is more than one to choose between.
-  const accountCounts = useMemo(() => {
-    const m = {};
-    for (const c of conversations) m[c.account] = (m[c.account] || 0) + 1;
-    return m;
-  }, [conversations]);
-  const accounts = WA_ACCOUNTS.filter(a => accountCounts[a]);
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return conversations
-      .filter(c => account === 'all' || c.account === account)
       .filter(c => !onlyUnread || c.unreadCount > 0)
-      .filter(c => tab !== 'mine' || !isMine || isMine(c))
       .filter(c => !ql
         || (c.name || '').toLowerCase().includes(ql)
         || (c.phone || '').includes(ql)
         || (c.lastMessagePreview || '').toLowerCase().includes(ql))
       .sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
-  }, [conversations, q, onlyUnread, account, tab, isMine]);
+  }, [conversations, q, onlyUnread]);
 
-  const scoped = account === 'all' ? conversations : conversations.filter(c => c.account === account);
-  const totalUnread = scoped.reduce((s, c) => s + (c.unreadCount || 0), 0);
+  const totalUnread = conversations.reduce((s, c) => s + (c.unreadCount || 0), 0);
 
   return (
     <aside className="wa-list">
@@ -61,20 +45,9 @@ export default function ChatList({ conversations, activeId, onSelect, connState,
           <span className={`wa-conn wa-conn-${connState}`} title={`Realtime: ${connState}`} />
         </div>
         <div className="wa-filters cvl-tabs" role="tablist" aria-label="Which chats">
-          {isMine && <button role="tab" aria-selected={tab === 'mine'} className="bk-chip" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>Mine</button>}
-          <button role="tab" aria-selected={tab === 'unread'} className="bk-chip" aria-pressed={tab === 'unread'} onClick={() => setTab('unread')}>Unread{totalUnread > 0 && <i>{totalUnread}</i>}</button>
           <button role="tab" aria-selected={tab === 'all'} className="bk-chip" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>All</button>
+          <button role="tab" aria-selected={tab === 'unread'} className="bk-chip" aria-pressed={tab === 'unread'} onClick={() => setTab('unread')}>Unread{totalUnread > 0 && <i>{totalUnread}</i>}</button>
         </div>
-        {accounts.length > 1 && (
-          <div className="wa-filters" role="group" aria-label="WhatsApp number">
-            <button className="bk-chip" aria-pressed={account === 'all'} onClick={() => setAccount('all')}>Both</button>
-            {accounts.map(a => (
-              <button key={a} className="bk-chip" aria-pressed={account === a} onClick={() => setAccount(a)}>
-                {(WA_ACCOUNT_LABEL[a] || a).replace(' WhatsApp', '')}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="wa-list-body">

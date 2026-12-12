@@ -26,9 +26,9 @@ export const WA_BUCKET = 'wa-media';
 // Two Wasender sessions: Dubai WhatsApp and Eyad WhatsApp.
 // Dubai agent / Dubai team leads send through the Dubai number;
 // all other agents / leads send through Eyad's number.
-export const WA_ACCOUNTS = ['dubai', 'eyad'];
+export const WA_ACCOUNTS = ['dubai', 'eyad', 'meta'];
 export const WA_DEFAULT_ACCOUNT = 'eyad';
-export const WA_ACCOUNT_LABEL = { dubai: 'Dubai WhatsApp', eyad: 'Eyad WhatsApp' };
+export const WA_ACCOUNT_LABEL = { dubai: 'Dubai WhatsApp', eyad: 'Eyad WhatsApp', meta: 'Meta WhatsApp' };
 
 const DUBAI_MATCH = (import.meta.env.VITE_WA_DUBAI_TEAM || 'dubai').toLowerCase();
 
@@ -181,7 +181,7 @@ export function waCanChat(user, settings) {
   // An explicit grant beats the role default: the Conversations feature ticked on
   // the account (Accounts → features), or the account on the Chat Settings
   // allow-list. Without one, front-line roles stay out.
-  if (Array.isArray(user.allowedFeatures) && user.allowedFeatures.includes('conversations')) return true;
+  if (Array.isArray(user.allowedFeatures) && (user.allowedFeatures.includes('conversations') || user.allowedFeatures.includes('meta_chat'))) return true;
   if (Array.isArray(settings?.allowedUserIds) && settings.allowedUserIds.includes(user.id)) return true;
   if (CHAT_DENIED_ROLES.includes(user.role)) return false;
   return true;
@@ -193,6 +193,9 @@ export function waCanChat(user, settings) {
 export function waSeesAllChats(user) {
   return isChatAdmin(user) || (Array.isArray(user?.allowedFeatures) && user.allowedFeatures.includes('conversations'));
 }
+
+// The 'Meta chats' grant: every thread on the Meta WhatsApp account, nothing more.
+export const waSeesMetaChats = (user) => Array.isArray(user?.allowedFeatures) && user.allowedFeatures.includes('meta_chat');
 
 export function waCanChatLead(user, settings) {
   if (!user) return false;

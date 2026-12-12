@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Mi from './Mi.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { rlabel } from '../lib/helpers.js';
-import { canManageUser, assignableRoles, initialFeatures } from '../lib/constants.js';
+import { ROLES, canManageUser, assignableRoles, initialFeatures } from '../lib/constants.js';
 import { setFeatures, setRole, setActive } from '../lib/accessAdmin.js';
 import FeatureEditor from './FeatureEditor.jsx';
 import './AccessPanel.css';
@@ -44,7 +44,9 @@ export default function AccessPanel({ users }) {
   };
 
   const active = target.isActive !== false;
-  const roleOpts = [...new Set([target.role, ...assignableRoles(user)])].map(r => ({ value: r, label: rlabel(r) }));
+  // Meeting Agent and Executive are no longer offered: an Agent with a feature list covers both. An
+  // account that already has the role keeps showing it.
+  const roleOpts = [...new Set([target.role, ...assignableRoles(user).filter(r => r !== ROLES.MA && r !== ROLES.EXEC)])].map(r => ({ value: r, label: rlabel(r) }));
   return (
     <section className="rqi-card acp" aria-label="Access">
       <header>

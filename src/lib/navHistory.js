@@ -48,19 +48,23 @@ export const pageKey = (s) => `${s.view}|${s.view === 'properties' ? s.projTab :
 
 // #/leads, #/properties/units. Filters stay out of the URL: a reload restores
 // them from history.state, and a pasted link opens the page with its defaults.
-export const toHash = (s) => `#/${s.view}${s.view === 'properties' && s.projTab === 'units' ? '/units' : ''}${s.view === 'booking' && s.bookProj ? '/' + s.bookProj : ''}`;
+// The Chats page keeps its internal key `conversations`; its URL is #/chats (#/conversations still opens it).
+const HASH_OF = { conversations: 'chats' };
+const VIEW_OF = { chats: 'conversations' };
+export const toHash = (s) => `#/${HASH_OF[s.view] || s.view}${s.view === 'properties' && s.projTab === 'units' ? '/units' : ''}${s.view === 'booking' && s.bookProj ? '/' + s.bookProj : ''}`;
 
 export function parseHash(hash) {
   const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(hash || '');
-  if (!m || !VIEW_TITLES[m[1]]) return null; // the landing page's #anchors land here too
-  return { view: m[1], projTab: m[1] === 'properties' && m[2] === 'units' ? 'units' : 'list', bookProj: m[1] === 'booking' && m[2] ? m[2] : null };
+  const view = m && (VIEW_OF[m[1]] || m[1]);
+  if (!m || !VIEW_TITLES[view]) return null; // the landing page's #anchors land here too
+  return { view, projTab: view === 'properties' && m[2] === 'units' ? 'units' : 'list', bookProj: view === 'booking' && m[2] ? m[2] : null };
 }
 
 // Where a signed-in account starts: the same choice the role redirect in App.jsx makes.
 export function homeView(user) {
   if (!user) return 'dashboard';
   if (user.role === ROLES.MASTER) return 'companies';
-  return FEATURE_KEYS.find(k => k !== 'add_customer' && !DATA_KEYS.includes(k) && canSee(user, k)) || 'profile';
+  return FEATURE_KEYS.find(k => VIEW_TITLES[k] && k !== 'add_customer' && !DATA_KEYS.includes(k) && canSee(user, k)) || 'profile';
 }
 
 // What the Back link calls a page.

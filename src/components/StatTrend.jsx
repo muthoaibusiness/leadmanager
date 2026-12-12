@@ -21,7 +21,8 @@ const ICONS = { dollar: TakaSign, taka: TakaSign, up: TrendingUp, down: Trending
 //   kind 'dots'  — a dot-matrix bar chart of `points`
 //   kind 'pill'  — a capsule filled to `pct` (0–100)
 // With no kind, 'area' when there are points, else no visual.
-export default function StatTrend({ label, value, delta, sub, points, pct, kind, color = 'var(--bk-gold)', icon, gid, onClick }) {
+// `big` sets the value in larger type, for a card that is only a number.
+export default function StatTrend({ label, value, delta, sub, points, pct, kind, color = 'var(--bk-gold)', icon, gid, onClick, big }) {
   const Icon = ICONS[icon];
   const hasGraph = Array.isArray(points) && points.length > 1;
   const up = (delta ?? 0) >= 0;
@@ -95,7 +96,7 @@ export default function StatTrend({ label, value, delta, sub, points, pct, kind,
 
   return (
     <div
-      className={`st-card${clickable ? ' mc-click' : ''}`}
+      className={`st-card${big ? ' st-big' : ''}${clickable ? ' mc-click' : ''}`}
       style={{ '--st-accent': color }}
       onClick={onClick}
       role={clickable ? 'button' : undefined}

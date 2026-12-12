@@ -16,6 +16,13 @@ import '../views/AccountsView.css';
 // when the panel opens.
 const shownIds = (a) => projectsFor({ role: a.role, projects: a.projects }, planProjects()).map(p => p.id);
 
+// Region of a project, read from its address / location text. Unknown → 'Other'.
+const REGIONS = [['Dhaka', /dhaka|dhanmondi|gulshan|banani|uttara|mirpur|mohammadpur|bashundhara/i], ['Chattogram', /chattogram|chittagong|ctg|agrabad|khulshi|nasirabad|panchlaish/i], ['Cumilla', /cumilla|comilla/i]];
+const regionOf = (p) => {
+  const t = `${p.address || ''} ${p.location || ''}`;
+  return (REGIONS.find(([, re]) => re.test(t)) || ['Other'])[0];
+};
+
 // Edit an account, in the Booking page's look. A Team Lead edits an agent's projects. Admins
 // (Management/Master) additionally get a per-user Feature Access checklist that overrides the
 // role's default feature set.
@@ -49,7 +56,9 @@ export default function EditAgentModal() {
   if (!isOpen || !a) return null;
 
   const projects = getProperties();
-  const toggle = (id) => setSel(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const order = [...REGIONS.map(r => r[0]), 'Other'];
+  const groups = order.map(r => ({ r, list: projects.filter(p => regionOf(p) === r) })).filter(g => g.list.length);
+  const setMany = (list, on) => setSel(s => { const n = new Set(s); list.forEach(p => on ? n.add(p.id) : n.delete(p.id)); return n; });
   const toggleFeat = (k) => setFeat(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   // Each part is saved through its own path and reported truthfully: name and
@@ -87,7 +96,7 @@ export default function EditAgentModal() {
     <div className="pw-scrim" onClick={e => { if (e.target === e.currentTarget) closeModal(); }}>
       <div className="bk acx-modal" role="dialog" aria-modal="true" aria-labelledby="eam-t">
         <header className="pw-head">
-          <div className="acx-mt"><span className="bk-eyebrow">Edit account</span><h3 id="eam-t">{a.name}</h3></div>
+          <div className="acx-mt"><h3 id="eam-t">{a.name}</h3></div>
           <span className={`acx-role t-${{ MANAGEMENT: 'mgmt', TEAM_LEAD: 'tl', EXECUTIVE: 'exec' }[a.role] || 'agent'}`}><i aria-hidden="true" />{rlabel(a.role)}</span>
           <button type="button" className="bk-close" aria-label="Close" onClick={closeModal}><Mi>close</Mi></button>
         </header>
@@ -98,43 +107,42 @@ export default function EditAgentModal() {
             <label className="pw-f"><span className="bk-cap">Phone</span><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+880 1XXX-XXXXXX" /></label>
           </div>
 
-          {showProjects && (
-            <div className="acp-feat">
-              <div className="acp-feat-h">
-                <span className="bk-cap">Assigned projects</span>
-                <button type="button" className="bk-chip" aria-pressed={all} onClick={() => setAll(v => !v)}><Mi>{all ? 'check_box' : 'check_box_outline_blank'}</Mi>All projects</button>
-              </div>
-              {all ? (
-                <span className="bk-hint">Sees all {projects.length} projects.</span>
-              ) : (
-                <>
-                  <div className="acx-mates">
-                    {projects.map(p => (
-                      <button key={p.id} type="button" className="bk-chip" aria-pressed={sel.has(p.id)} onClick={() => toggle(p.id)}>
-                        {sel.has(p.id) && <Mi>check</Mi>}{p.name}
-                      </button>
-                    ))}
-                    {!projects.length && <span className="acx-muted">No projects yet.</span>}
-                  </div>
-                  <span className="bk-cap">{sel.size} of {projects.length} selected</span>
-                </>
-              )}
-            </div>
-          )}
-
           {isAdmin && (
             <div className="acp acp-feat">
               <div className="acp-feat-h">
-                <span className="bk-cap">Feature access</span>
-                <span className="bk-cap">{feat.size} enabled</span>
+                <span className="bk-cap">Access <b className="acx-cnt">{feat.size} on</b></span>
               </div>
-              <FeatureEditor value={feat} onToggle={toggleFeat} role={a.role} disabled={busy} />
+              <FeatureEditor value={feat} onToggle={toggleFeat} disabled={busy} />
+            </div>
+          )}
+
+          {showProjects && (
+            <div className="acp-feat">
+              <div className="acp-feat-h">
+                <span className="bk-cap">Projects <b className="acx-cnt">{all ? 'All' : `${sel.size}/${projects.length}`}</b></span>
+                <label className="fx-row fx-inline"><span>All projects</span><input type="checkbox" role="switch" className="fx-sw" checked={all} onChange={() => setAll(v => !v)} /></label>
+              </div>
+              {!all && !projects.length && <span className="acx-muted">No projects yet.</span>}
+              {!all && (
+                <div className="rg-list">
+                  {groups.map(g => {
+                    const n = g.list.filter(p => sel.has(p.id)).length;
+                    const full = n === g.list.length;
+                    return (
+                      <label key={g.r} className={`fx-row${full ? " on" : ""}`}>
+                        <span>{g.r} <i className="rg-n">{n}/{g.list.length}</i></span>
+                        <input type="checkbox" role="switch" className="fx-sw" checked={full} onChange={() => setMany(g.list, !full)} />
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
 
         <footer className="pw-foot">
-          <span className="bk-cap">{isAdmin ? 'Changes apply on the account’s next request.' : ''}</span>
+          <span />
           <div className="pw-acts">
             <button type="button" className="bk-btn" onClick={closeModal}>Cancel</button>
             <button type="button" className="bk-btn primary" onClick={save} disabled={busy}><Mi>save</Mi>{busy ? 'Saving…' : 'Save changes'}</button>
