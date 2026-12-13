@@ -40,6 +40,19 @@ export default function ConversationsView() {
   // chat (Conversations.css), so it starts closed there and opens from the info button.
   const [showPane, setShowPane] = useState(() => typeof window === 'undefined' || window.innerWidth > 1320);
   const [aiState, setAiState] = useState(null);
+  // Where the rail is a drawer (<= 1320px), a tap outside it closes it.
+  useEffect(() => {
+    if (!showPane) return undefined;
+    const onDown = (e) => {
+      if (window.innerWidth > 1320) return;
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      if (t.closest('.wa-pane') || t.closest('.wa-info-btn') || t.closest('.modal, [role="dialog"]')) return;
+      setShowPane(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [showPane]);
   // Message-history pagination (older batches) and conversation-rail pagination.
   const [olderCursor, setOlderCursor] = useState(null);
   const [olderId, setOlderId] = useState(null);
@@ -364,7 +377,7 @@ export default function ConversationsView() {
                     {active.source === 'AD' && <span className="wa-src-chip"><Mi>campaign</Mi>From ad</span>}
                   </div>
                 </div>
-                {aiState && aiState.convId === active.id && (
+                {aiState && aiState.convId === active.id && (aiState.takeover || aiState.repliesOn !== undefined && aiState.repliesOn !== null) && (
                   <span className={`cvh-ai${aiState.takeover || aiState.repliesOn === false ? '' : ' on'}`}>
                     {aiState.takeover ? 'You are replying'
                       : aiState.repliesOn === false ? 'AI replies off'
@@ -373,7 +386,7 @@ export default function ConversationsView() {
                   </span>
                 )}
                 <button
-                  className={`wa-cbtn${showPane ? ' on' : ''}`}
+                  className={`wa-cbtn wa-info-btn${showPane ? ' on' : ''}`}
                   title={showPane ? 'Hide details' : 'Show details'}
                   onClick={() => setShowPane(v => !v)}
                 >

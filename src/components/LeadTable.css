@@ -169,15 +169,14 @@ img.lt-av { display: block; }
    shorter; +53px when the agent's tabs show). */
 @media (min-width: 721px) {
   .lvx-wrap { gap: 6px; }
-  .bk.lvx-t .rqx-foot { padding: 2px 14px; }
-  .bk.lvx-t .rqx-foot .bk-zbtn { min-height: 30px; height: 30px; }
+  .bk.lvx-t .rqx-foot { padding: 10px 14px; }
   .pg-body:has(.lvx) { padding-bottom: 0; }
-  .lt-card { --lt-row: clamp(22px, calc((100dvh - 233px) / 10), 76px); }
-  .lvx-wrap:has(.lvx-tabs) .lt-card { --lt-row: clamp(22px, calc((100dvh - 286px) / 10), 76px); }
+  .lt-card { --lt-row: clamp(22px, calc((100dvh - 247px) / 10), 76px); }
+  .lvx-wrap:has(.lvx-tabs) .lt-card { --lt-row: clamp(22px, calc((100dvh - 300px) / 10), 76px); }
 }
 @media (min-width: 721px) and (max-height: 880px) {
-  .lt-card { --lt-row: clamp(22px, calc((100dvh - 234px) / 10), 76px); }
-  .lvx-wrap:has(.lvx-tabs) .lt-card { --lt-row: clamp(22px, calc((100dvh - 287px) / 10), 76px); }
+  .lt-card { --lt-row: clamp(22px, calc((100dvh - 248px) / 10), 76px); }
+  .lvx-wrap:has(.lvx-tabs) .lt-card { --lt-row: clamp(22px, calc((100dvh - 301px) / 10), 76px); }
 }
 /* ds-allow-hardcode:end */
 /* ds-allow-hardcode:start */
@@ -300,7 +299,7 @@ img.lt-av { display: block; }
 @media (min-width: 721px) {
   :root #root .bk .lt-card { background: transparent; border: 0; box-shadow: none; }
   :root #root .bk .lt-card .lt-table { border-collapse: separate; border-spacing: 0 var(--lt-gap, 12px); margin: calc(var(--lt-gap, 12px) * -1) 0 0; }
-  :root #root .bk .lt-card .lt-table th { background: color-mix(in srgb, var(--bk-fg) 5%, var(--bk-surface)); border: 0; height: 40px; font-weight: 600; letter-spacing: 0; color: var(--bk-muted); text-align: center; }
+  :root #root .bk .lt-card .lt-table th { background: var(--bk-accent-soft); border: 0; height: 40px; font-weight: 700; letter-spacing: 0; color: var(--bk-accent); text-align: center; }
   :root #root .bk .lt-card .lt-table th:first-child { border-radius: var(--rad-10, 10px) 0 0 var(--rad-10, 10px); }
   :root #root .bk .lt-card .lt-table th:last-child { border-radius: 0 var(--rad-10, 10px) var(--rad-10, 10px) 0; }
   :root #root .bk .lt-card .lt-table td { height: calc(var(--lt-row) - var(--lt-gap, 12px) - 1.2px); border: 0; border-top: 1px solid var(--bk-line); border-bottom: 1px solid var(--bk-line); background: var(--bk-surface); text-align: center; }
@@ -369,3 +368,7 @@ img.lt-av { display: block; }
   :root #root .bk .lt-card .lt-table .lt-pn b { flex: none; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   :root #root .bk .lt-card .lt-table .lt-pn .rqx-mono { flex: none; overflow: visible; text-overflow: clip; white-space: nowrap; font-size: 12px; letter-spacing: 0; }
 }
+
+/* Leads: the pager sits at the right end of the footer (there is no Rows selector to push it). */
+.bk.lvx-t .rqx-foot .rqx-pager { margin-left: auto; }
+@media (min-width: 721px) { :root #root .bk.lvx-t .rqx-foot { padding: 10px 14px; } :root #root .bk.lvx-t .rqx-foot .bk-zbtn { min-height: 28px; height: 28px; } }

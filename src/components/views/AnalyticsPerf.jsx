@@ -23,18 +23,6 @@ const SORTS = [
 ];
 const tier = (c) => (c >= 50 ? 'good' : c >= 25 ? 'warn' : 'bad');
 
-function Spark({ pts }) {
-  const w = 84, h = 26;
-  const arr = pts.some(p => p) ? pts : pts.map(() => 0);
-  const mx = Math.max(...arr, 1), step = w / (arr.length - 1);
-  const c = arr.map((p, i) => `${(i * step).toFixed(1)},${(h - 2 - (p / mx) * (h - 4)).toFixed(1)}`);
-  return (
-    <svg className="anx-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={c.join(' ')} fill="none" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export default function AnalyticsPerf() {
   useLeadBook(); // this view reduces over every lead; leads are not in the boot load
   const { user, dbVersion } = useApp();
@@ -46,6 +34,7 @@ export default function AnalyticsPerf() {
   const [sort, setSort] = useNavState('analytics.sort', 'best');
   const [size, setSize] = useNavState('analytics.size', 10);
   const [page, setPage] = useNavState('analytics.page', 0);
+  const [pt, setPt] = useNavState('analytics.ptab', 'list'); // phones only: the figures or the agent list
 
   const mine = user.role === ROLES.TL ? user.teamId : null; // a Team Lead sees their own team only
   const teams = (db.teams || []).filter(t => !user.companyId || !t.companyId || t.companyId === user.companyId);
@@ -56,21 +45,6 @@ export default function AnalyticsPerf() {
     () => buildAgentPerf(db, { start, end: null, periodDays: 0, teamId }).filter(r => r.u.role === ROLES.AGENT),
     [db, start, teamId, dbVersion] // eslint-disable-line react-hooks/exhaustive-deps -- db mutates in place; dbVersion is the change signal
   );
-
-  // 7-day lead volume per agent, for the row's sparkline.
-  const sparkOf = useMemo(() => {
-    const days = 7, now = new Date(); now.setHours(0, 0, 0, 0);
-    const map = {};
-    (db.leads || []).forEach(l => {
-      [l.assignedTo, ...(l.previousAssignees || [])].forEach(id => {
-        if (!id) return;
-        if (!map[id]) map[id] = Array(days).fill(0);
-        const dd = Math.floor((now - new Date(new Date(l.createdAt).setHours(0, 0, 0, 0))) / 864e5);
-        if (dd >= 0 && dd < days) map[id][days - 1 - dd]++;
-      });
-    });
-    return id => map[id] || Array(days).fill(0);
-  }, [db, dbVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- db mutates in place; dbVersion is the change signal
 
   const agg = rows.reduce((a, r) => { ['sourced', 'contacted', 'untouched', 'calls', 'talkMins', 'followups', 'meetingsSet', 'visitsSched', 'visitsDone', 'sentTL'].forEach(k => { a[k] = (a[k] || 0) + r[k]; }); return a; }, {});
   const kpis = ROLE_VIEWS[ROLES.AGENT].kpis(agg);
@@ -93,6 +67,10 @@ export default function AnalyticsPerf() {
 
   return (
     <>
+      <div className="anx-ptabs" role="tablist" aria-label="Show">
+        <button type="button" role="tab" className="bk-chip" aria-selected={pt === 'stats'} aria-pressed={pt === 'stats'} onClick={() => setPt('stats')}><Mi>monitoring</Mi>Stats</button>
+        <button type="button" role="tab" className="bk-chip" aria-selected={pt === 'list'} aria-pressed={pt === 'list'} onClick={() => setPt('list')}><Mi>groups</Mi>Agents</button>
+      </div>
       <div className="rqx-bar">
         <label className="bk-search rqx-search">
           <Mi>search</Mi>
@@ -107,39 +85,35 @@ export default function AnalyticsPerf() {
           <BkSelect label="Sort by" value={sort} onChange={setF(setSort)} align="right" options={SORTS} />
         </div>
       </div>
-      <span className="bk-cap anx-note">Leads sourced {pk === 'all' ? 'since the start' : `in the last ${PERIODS.find(p => p.key === pk)?.label}`} · {list.length} agent{list.length === 1 ? '' : 's'}</span>
 
-      <div className="rqi-kpis">
+      <div className={`rqi-kpis${pt === 'list' ? ' anx-pt-hide' : ''}`}>
         {kpis.map((k, i) => (
-          <div key={i} className="rqi-k"><span className="bk-cap">{k.label}</span><b>{Number(k.val).toLocaleString()}</b><span className="rqi-ks">{k.sub}</span></div>
+          <div key={i} className="rqi-k"><span className="bk-cap">{k.label}</span><b>{Number(k.val).toLocaleString()}</b></div>
         ))}
-        <div className="rqi-k"><span className="bk-cap">Contact rate</span><b>{rate}%</b><span className="rqi-ks">{agg.contacted || 0} of {agg.sourced || 0} contacted</span></div>
+        <div className="rqi-k"><span className="bk-cap">Contact rate</span><b>{rate}%</b></div>
       </div>
 
-      <section className="rqx-card anx-card" aria-label="Agents">
+      <section className={`rqx-card anx-card${pt === 'stats' ? ' anx-pt-hide' : ''}`} aria-label="Agents">
         {shown.length === 0 ? (
           <div className="bk-empty bk-empty-lg"><Mi>search_off</Mi><b>No agent matches</b><span>Try another word, team or period.</span></div>
         ) : (
           <div className="rqx-scroll">
             <table className="rqx-table anx-table">
               <thead>
-                <tr><th>Agent</th><th>Team</th><th className="r">Sourced</th><th className="r">Contacted</th><th className="r">Meetings</th><th className="r">Visits done</th><th className="r">Sent to TL</th><th>Contact rate</th><th>7 days</th><th className="r">Score</th></tr>
+                <tr><th>Agent</th><th>Team</th><th className="r">Sourced</th><th className="r">Contacted</th><th className="r">Meetings</th><th className="r">Visits done</th><th>Contact rate</th><th className="r">Score</th></tr>
               </thead>
               <tbody>
                 {shown.map(r => {
-                  const c = r.contactRate, t = tier(c), sp = sparkOf(r.u.id);
+                  const c = r.contactRate, t = tier(c);
                   return (
                     <tr key={r.u.id}>
-                      <td><span className="acx-who"><span className="lt-av" style={{ background: avc(r.u.name) }}>{ini(r.u.name)}</span><b className="rqx-client">{r.u.name}</b></span>
-                        {r.untouched > 0 && <span className="rqx-sub">{r.untouched} untouched</span>}</td>
+                      <td><span className="acx-who"><span className="lt-av" style={{ background: avc(r.u.name) }}>{ini(r.u.name)}</span><b className="rqx-client">{r.u.name}</b></span></td>
                       <td className="acx-muted">{teamName(r.u)}</td>
                       <td className="r rqx-mono">{r.sourced}</td>
                       <td className="r rqx-mono">{r.contacted}</td>
                       <td className="r rqx-mono">{r.meetingsSet}</td>
                       <td className="r rqx-mono">{r.visitsDone}<span className="rqx-sub">of {r.visitsSched}</span></td>
-                      <td className="r rqx-mono">{r.sentTL}</td>
                       <td><span className={`anx-rate ${t}`}><i style={{ width: `${Math.min(100, c)}%` }} /></span><span className={`rqx-sub anx-pc ${t}`}>{Math.round(c)}%</span></td>
-                      <td><Spark pts={sp} /></td>
                       <td className="r rqx-mono"><span className={`anx-score ${r.score >= 70 ? 'good' : r.score < 30 ? 'bad' : ''}`}>{r.score}</span></td>
                     </tr>
                   );

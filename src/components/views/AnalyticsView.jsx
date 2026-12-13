@@ -3,19 +3,17 @@ import useNavState from '../../hooks/useNavState.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { canSee } from '../../lib/constants.js';
 import AnalyticsPerf from './AnalyticsPerf.jsx';
-import ProjectLeaderboard from './ProjectLeaderboard.jsx';
 import FbLeadsView from './FbLeadsView.jsx';
 import MetaCapiView from './MetaCapiView.jsx';
 import '../booking/ShopBooking.css';
 import './Analytics.css';
 
-// Analytics: how the sales team is doing (agents, project leaderboard) and where leads come from
-// (Facebook Leads and Meta CAPI, which used to be two pages of their own). One page, three tabs, in
+// Analytics: how the sales team is doing (agent scorecards) and where leads come from
+// (Facebook Leads and Meta CAPI, which used to be two pages of their own). One page, two tabs, in
 // the Booking page's look.
 
 const TABS = [
   ['perf', 'Performance', 'leaderboard'],
-  ['board', 'Leaderboard', 'emoji_events'],
   ['social', 'Facebook & Meta', 'campaign'],
 ];
 
@@ -38,7 +36,6 @@ export default function AnalyticsView() {
         </div>
 
         {cur === 'perf' && <AnalyticsPerf />}
-        {cur === 'board' && <ProjectLeaderboard />}
         {cur === 'social' && (
           <>
             <div className="rqx-chips anx-sub" role="group" aria-label="Facebook and Meta">

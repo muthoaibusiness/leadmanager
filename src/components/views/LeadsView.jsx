@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext.jsx';
 import { queryLeads, countLeads, fetchLeadProjects, fetchLastFollowups } from '../../lib/db.js';
 import { selfInvolved } from '../../lib/leadQuery.js';
@@ -24,6 +25,7 @@ const ROLE_ORDER = [ROLES.TL, ROLES.AGENT, ROLES.EXEC, ROLES.MGMT];
 // page of 15 and the total that matches. Every control below is therefore an
 // input to a QUERY (see leadQuery.js), not to an Array.filter, and changing any
 // of them refetches page 1.
+const noopSub = () => () => {};
 export default function LeadsView() {
   const {
     user, search, statusFilter, setStatusFilter,
@@ -37,6 +39,10 @@ export default function LeadsView() {
     return () => { if (searchRef) searchRef.current = null; };
   }, [searchRef]);
   const phone = useIsPhone();
+  // Wider screens: the agent’s two tabs sit in the page header, on the row of Import and Add (App.jsx slot).
+  // useSyncExternalStore re-reads the DOM after the header mounts, with no effect-driven setState.
+  const heroEl = useSyncExternalStore(noopSub, () => (typeof document === 'undefined' ? null : document.getElementById('hero-tabs')), () => null);
+  const heroSlot = phone ? null : heroEl;
   const canAdd = canSee(user, 'add_customer'); // the hero's Add Customer / Import gate
   const pageSize = PAGE_SIZE; // 10 leads a page on every screen
 
@@ -251,9 +257,19 @@ export default function LeadsView() {
     ...Object.entries(STATUS_LABELS).map(([k, l]) => ({ value: k, label: l })),
   ];
 
+  const agentTabs = (
+    <>
+            <button type="button" role="tab" className="bk-chip" aria-selected={tab === 'mine'} aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>My leads</button>
+            <button type="button" role="tab" className="bk-chip" aria-selected={tab === 'fwd'} aria-pressed={tab === 'fwd'} onClick={() => setTab('fwd')}>
+              Forwarded{fwdCount != null ? <i>{fwdCount}</i> : null}
+            </button>
+    </>
+  );
+
   return (
     <div className="bk lvx">
       <div className="lvx-wrap">
+        {isAgent && !drillAgent && heroSlot && createPortal(<div className="bk" style={{ display: 'flex', flex: 'none', minHeight: 0, gap: 8, background: 'transparent' }} role="tablist" aria-label="Lead lists">{agentTabs}</div>, heroSlot)}
         {/* Phones, every role: the Projects pages' header (AvailableUnitsTab.css
             .fpv-ph): Back and the page name (no Refresh button). The hero,
             header bar and bottom bar do not mount here (App.jsx, BottomNav). */}
@@ -266,16 +282,9 @@ export default function LeadsView() {
           </div>
         )}
         {/* One row: the agent's two tabs, then (phones) Import and Add, which the hero carries on wider screens. */}
-        {((isAgent && !drillAgent) || (phone && canAdd)) && (
+        {((isAgent && !drillAgent && !heroSlot) || (phone && canAdd)) && (
           <div className="lvx-tabs" role="tablist" aria-label="Lead lists">
-            {isAgent && !drillAgent && (
-              <>
-                <button type="button" role="tab" className="bk-chip" aria-selected={tab === 'mine'} aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>My leads</button>
-                <button type="button" role="tab" className="bk-chip" aria-selected={tab === 'fwd'} aria-pressed={tab === 'fwd'} onClick={() => setTab('fwd')}>
-                  Forwarded{fwdCount != null ? <i>{fwdCount}</i> : null}
-                </button>
-              </>
-            )}
+            {isAgent && !drillAgent && agentTabs}
             {phone && canAdd && (
               <>
                 <button type="button" className="bk-btn lvx-imp" onClick={() => openModal('import')} aria-label="Import leads" title="Import leads"><Mi aria-hidden="true">upload</Mi><span className="lvx-imp-tx">Import</span></button>

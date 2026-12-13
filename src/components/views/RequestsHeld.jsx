@@ -12,6 +12,7 @@ const HOLD_MS = 28 * 3600000; // an agent's hold ends 28 h after it starts; an a
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : '—');
 const span = (ms) => { const h = Math.floor(Math.abs(ms) / 3600000); return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h} h`; };
 const stamp = () => Date.now();
+const SIZES = [10, 25, 50];
 const KINDS = [['', 'All holds'], ['admin', 'Admin holds'], ['agent', 'Agent holds']];
 
 // All held units, newest request first per unit, soonest to expire first.
@@ -35,6 +36,8 @@ export default function RequestsHeld({ all, user, refreshDB, showToast, onOpen, 
   const [q, setQ] = useState('');
   const [project, setProject] = useState('');
   const [kind, setKind] = useState('');
+  const [size, setSize] = useState(10);
+  const [page, setPage] = useState(0);
   const [ask, setAsk] = useState(null); // the row whose Unhold is waiting for a confirm
 
   const held = heldUnits(all, now, access);
@@ -44,6 +47,10 @@ export default function RequestsHeld({ all, user, refreshDB, showToast, onOpen, 
     .filter(h => !project || h.project === project)
     .filter(h => !kind || (kind === 'admin') === h.admin)
     .filter(h => !needle || [h.unitId, h.project, h.client, h.phone, h.by, h.note].some(v => String(v || '').toLowerCase().includes(needle)));
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const cur = Math.min(page, pages - 1);
+  const shown = rows.slice(cur * size, cur * size + size);
+  const from = rows.length ? cur * size + 1 : 0;
   const nAdmin = held.filter(h => h.admin).length;
 
   const unhold = (h) => {
@@ -60,18 +67,18 @@ export default function RequestsHeld({ all, user, refreshDB, showToast, onOpen, 
       <div className="rqx-bar">
         <label className="bk-search rqx-search">
           <Mi>search</Mi>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search unit, project, customer or who held it" aria-label="Search held units" />
-          {q && <button type="button" className="bk-close" aria-label="Clear search" onClick={() => setQ('')}><Mi>close</Mi></button>}
+          <input value={q} onChange={e => { setQ(e.target.value); setPage(0); }} placeholder="Search unit, project, customer or who held it" aria-label="Search held units" />
+          {q && <button type="button" className="bk-close" aria-label="Clear search" onClick={() => { setQ(''); setPage(0); }}><Mi>close</Mi></button>}
         </label>
         <div className="rqx-chips" role="group" aria-label="Hold type">
           {KINDS.map(([k, l]) => (
-            <button key={k} type="button" className="bk-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
+            <button key={k} type="button" className="bk-chip" aria-pressed={kind === k} onClick={() => { setKind(k); setPage(0); }}>
               {l}<i>{k === 'admin' ? nAdmin : k === 'agent' ? held.length - nAdmin : held.length}</i>
             </button>
           ))}
         </div>
         <div className="rqx-sels">
-          <BkSelect label="Project" value={project} onChange={setProject} align="right" options={[{ value: '', label: 'All projects' }, ...projects.map(p => ({ value: p, label: p }))]} />
+          <BkSelect label="Project" value={project} onChange={v => { setProject(v); setPage(0); }} align="right" options={[{ value: '', label: 'All projects' }, ...projects.map(p => ({ value: p, label: p }))]} />
         </div>
       </div>
 
@@ -89,7 +96,7 @@ export default function RequestsHeld({ all, user, refreshDB, showToast, onOpen, 
                 <tr><th>Unit</th><th>Customer</th><th>Held by</th><th>Since</th><th>Time left</th><th aria-label="Actions" /></tr>
               </thead>
               <tbody>
-                {rows.map(h => (
+                {shown.map(h => (
                   <tr key={h.key} onClick={() => onOpen(h)}>
                     <td>
                       <b className="rqx-mono">{h.unitId}</b>
@@ -121,7 +128,15 @@ export default function RequestsHeld({ all, user, refreshDB, showToast, onOpen, 
           </div>
         )}
         <div className="rqx-foot">
-          <span className="bk-cap">{rows.length} of {held.length} held unit{held.length === 1 ? '' : 's'} · agent holds end after 28 h · admin holds stay until unheld</span>
+                    <span className="bk-cap">{rows.length ? `${from}–${from + shown.length - 1} of ${rows.length}` : '0'}</span>
+          <label className="rqx-size bk-cap">Rows
+            <BkSelect label="Rows per page" value={size} onChange={v => { setSize(Number(v)); setPage(0); }} options={SIZES.map(n => ({ value: n, label: String(n) }))} />
+          </label>
+          <div className="rqx-pager" role="group" aria-label="Pages">
+            <button type="button" className="bk-zbtn" aria-label="Previous page" disabled={cur === 0} onClick={() => setPage(cur - 1)}><Mi>chevron_left</Mi></button>
+            <span className="bk-zbtn wide rqx-pg">{cur + 1} / {pages}</span>
+            <button type="button" className="bk-zbtn" aria-label="Next page" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}><Mi>chevron_right</Mi></button>
+          </div>
         </div>
       </section>
     </>

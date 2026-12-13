@@ -15061,3 +15061,7 @@ input[type="time"]::-webkit-calendar-picker-indicator { opacity: .9; cursor: poi
 @media (max-width: 767px) {
   :root .bnav .bnav-add { background: color-mix(in srgb, var(--accent) 20%, var(--surf)); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--bd2)); box-shadow: var(--sh-lg); }
 }
+
+/* Leads (desktop): the agent's My leads / Forwarded tabs ride the header row, left of Import and Add. */
+.hero-lead-tabs { margin-right: auto; display: flex; align-items: center; }
+.hero-lead-tabs:empty { display: none; }

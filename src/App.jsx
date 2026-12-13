@@ -344,13 +344,13 @@ function PageHero() {
     customers: { sub: 'Every unit buyer, by project' },
     properties: { sub: `${props.length} project${props.length === 1 ? '' : 's'} · ${propAvail} unit${propAvail === 1 ? '' : 's'} available` },
     reports: { sub: 'Live sales analytics' },
-    agentperf: { sub: 'Agent scorecards, project leaderboard, Facebook & Meta' },
+    agentperf: { sub: '' },
     perfreports: { sub: '' },
     fbleads: { sub: 'Lead Ads forms → CRM' },
     bookings: { sub: 'Payments, instalments & dues' },
     team: { sub: `${teamAgents} agents` },
     accounts: { sub: '' },
-    requests: { sub: 'Approve agent unit holds' },
+    requests: { sub: '' },
     inventory: { sub: '' },
     profile: { sub: 'Manage your details & avatar' },
     companies: { sub: 'Company-wise overview' },
@@ -412,14 +412,15 @@ function PageHero() {
 
   // The customers list: the header's breadcrumb already names the page, so the title and its count give way
   // to the buttons. A drill-down (an agent's or a team's customers) keeps its title: it says whose they are.
-  // The Users page (accounts) has no title either: the breadcrumb names it.
-  const bareLeads = (view === 'leads' && !drilled) || view === 'accounts';
+  // The Users and Analytics pages have no title either: the breadcrumb names them.
+  const bareLeads = (view === 'leads' && !drilled) || view === 'accounts' || view === 'agentperf' || view === 'requests';
   return (
     <div className={`hero${view === 'pipeline' ? ' hero-compact' : ''}${phoneLeads || phoneSub || bareLeads ? ' hero-acts-only' : ''}`}>
       {!phoneLeads && !phoneSub && !bareLeads && <div className="hero-main">
         <h1 className="hero-title">{title}</h1>
         {sub && <div className="hero-sub">{sub}</div>}
       </div>}
+      {view === 'leads' && !drilled && !phoneLeads && !phoneSub && <div className="hero-lead-tabs" id="hero-tabs" />}
       {actions.length > 0 && (phoneSub ? (actsSlot && createPortal(<>{actions}</>, actsSlot)) : <div className="hero-acts">{actions}</div>)}
     </div>
   );

@@ -954,3 +954,45 @@
 .bk-utip dl > div { display: flex; justify-content: space-between; gap: 12px; }
 .bk-utip dt { color: var(--bk-muted, var(--t2)); }
 .bk-utip dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Requests (queue and held units): compact rows, so a page of 10 fits the screen without scrolling. */
+.bk.rqx .rqx-table td { padding: 4px 14px; }
+.bk.rqx .rqx-table th { padding: 9px 14px; }
+.bk.rqx .rqx-table .rqx-sub { line-height: 1.25; }
+@media (max-width: 720px) { .bk.rqx .rqx-table td { padding: 2px 0; } }
+.bk.rqx .rqx-card { flex: 0 1 auto; }
+.bk.rqx .rqx-card > .rqx-scroll { flex: 0 1 auto; }
+.bk.rqx .rqx-table th { background: var(--bk-accent-soft); color: var(--bk-accent); font-weight: 700; border-bottom-color: color-mix(in srgb, var(--bk-accent) 30%, var(--bk-line)); }
+
+/* ── One list style (computers): the Requests, Analytics and Accounts tables look like the Leads table:
+   a tinted header bar, and every row its own rounded card. Same tokens as LeadTable.css. ── */
+/* ds-allow-hardcode:start */
+@media (min-width: 721px) {
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) { background: transparent; border: 0; box-shadow: none; }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) { border-collapse: separate; border-spacing: 0 8px; margin: -8px 0 0; }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) th { background: color-mix(in srgb, var(--bk-accent) 14%, var(--bk-surface)); border: 0; height: 40px; padding-block: 0 !important; font-weight: 700; letter-spacing: 0; color: var(--bk-accent); }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) th:first-child { border-radius: var(--rad-10, 10px) 0 0 var(--rad-10, 10px); }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) th:last-child { border-radius: 0 var(--rad-10, 10px) var(--rad-10, 10px) 0; }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) td { border: 0; border-top: 1px solid var(--bk-line); border-bottom: 1px solid var(--bk-line); background: var(--bk-surface); }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) td:first-child { border-left: 1px solid var(--bk-line); border-radius: var(--rad-10, 10px) 0 0 var(--rad-10, 10px); }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) td:last-child { border-right: 1px solid var(--bk-line); border-radius: 0 var(--rad-10, 10px) var(--rad-10, 10px) 0; }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) tbody tr:hover td { background: color-mix(in srgb, var(--bk-accent) 7%, var(--bk-surface)); border-color: color-mix(in srgb, var(--bk-accent) 35%, var(--bk-line)); }
+  :root #root .bk :is(.rqx-card, .anx-card, .acx-card) .rqx-table:not(.lt-table) tbody tr { box-shadow: none; }
+}
+/* ds-allow-hardcode:end */
+@media (min-width: 721px) and (min-height: 860px) { .bk.rqx .rqx-table td { padding-block: 6px; } }
+@media (min-width: 721px) and (min-height: 980px) { .bk.rqx .rqx-table td { padding-block: 9px; } }
+@media (min-width: 721px) { .pg-body:has(> .pg-fit .bk.rqx) { padding-bottom: calc(var(--bnav, 0px) + 8px); } }
+/* Project cards: less empty space at the bottom of each card */
+.bkp-stats { min-height: 0; }
+.bkp-body { padding-bottom: 8px; }
+/* Project list (computers): the cover image gets only the height the window can spare, so the cards fit without scrolling */
+@media (min-width: 721px) { .bkp-cover { aspect-ratio: auto; min-height: clamp(48px, calc(25vh - 122px), 170px); } .bkp-item > .bkp-card { grid-template-rows: 1fr auto; } .bkp-body { grid-template-rows: none; } }
+
+/* Phones: Analytics and Users split into two sub-tabs, the figures (Stats) and the list. Computers show both. */
+.anx-ptabs { display: none; }
+@media (max-width: 720px) {
+  .anx-ptabs { display: flex; gap: 8px; }
+  .anx-ptabs .bk-chip { flex: 1; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }
+  .anx-pt-hide { display: none !important; }
+}
