@@ -98,6 +98,7 @@ export default function LeadsView() {
 
   // Everything the query depends on, in one object. Held in a memo so the fetch
   // effect fires on a real change rather than on every render.
+  const searching = !!String(search || '').trim();
   const q = useMemo(() => ({
     user,
     involved: true,
@@ -124,9 +125,11 @@ export default function LeadsView() {
     search,
     // The Forwarded tab is a historical hand-off list and always shows every
     // forwarded lead, so the global date filter is deliberately not applied there.
-    start: dateRange?.range && !(isAgent && tab === 'fwd') ? dateRange.range.start : undefined,
-    end: dateRange?.range && !(isAgent && tab === 'fwd') ? dateRange.range.end : undefined,
-  }), [user, isAgent, isTL, isMgmt, tab, activeAgent, activeUser, drillAgent, teamFilter, statusFilter, activeProject, search, dateRange]);
+    // A search looks through ALL time: a name or number typed in the box is found whatever
+    // date range the calendar has picked.
+    start: dateRange?.range && !(isAgent && tab === 'fwd') && !searching ? dateRange.range.start : undefined,
+    end: dateRange?.range && !(isAgent && tab === 'fwd') && !searching ? dateRange.range.end : undefined,
+  }), [user, isAgent, isTL, isMgmt, tab, activeAgent, activeUser, drillAgent, teamFilter, statusFilter, activeProject, search, searching, dateRange]);
 
   const query = q;
 

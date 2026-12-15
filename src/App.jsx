@@ -49,7 +49,7 @@ import './components/project/AvailableUnitsTab.css';
 // page so later navigation never waits on the network.
 const PAGES = {
   AgentDash: () => import('./components/dashboards/AgentDash.jsx'),
-  TeamLeadDash: () => import('./components/dashboards/TeamLeadDash.jsx'),
+  TeamLeadDash: () => import('./components/dashboards/TeamLeadHome.jsx'),
   ManagementDash: () => import('./components/dashboards/ManagementDash.jsx'),
   MasterDash: () => import('./components/dashboards/MasterDash.jsx'),
   LeadsView: () => import('./components/views/LeadsView.jsx'),

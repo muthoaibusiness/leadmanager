@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { getDB, getSession, onSelfChange } from '../lib/db.js';
 import { signOut, sessionStillValid } from '../lib/auth.js';
 import { DRAWER_MQ } from '../lib/constants.js';
@@ -266,4 +266,14 @@ export function useApp() {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp must be used within AppProvider');
   return ctx;
+}
+
+// Renders its children as the signed-in person's own Agent self: same context,
+// but `user` reads as an AGENT, so everything under it (lead scope, counts, cards)
+// covers only the leads assigned to them. Used for a Team Lead's personal
+// dashboard; the real session and role are untouched.
+export function AsAgent({ children }) {
+  const ctx = useApp();
+  const value = useMemo(() => ({ ...ctx, user: { ...ctx.user, role: 'AGENT' } }), [ctx]);
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -9,6 +9,9 @@ import PhoneField from '../PhoneField.jsx';
 import useDiscardGuard from '../../hooks/useDiscardGuard.js';
 import useChanged from '../../hooks/useChanged.js';
 
+// The countries a lead can be added from: Bangladesh, UAE (Dubai), USA, Saudi Arabia, UK, Australia.
+const LEAD_COUNTRIES = ['BD', 'AE', 'US', 'SA', 'GB', 'AU'];
+
 const leadCode = (l) => l.externalId || ('#' + String(l.id || '').slice(-6).toUpperCase());
 
 // Everything the form holds, as one string. The copy taken when the form opens
@@ -266,6 +269,7 @@ export default function AddLeadModal({ open, onClose, onCreated, interest: fixed
               <>
                 {phones.map((p, i) => (
                   <PhoneField key={i} id={i === 0 ? `${uid}phone` : undefined} text={p.text} country={p.cc}
+                    countries={LEAD_COUNTRIES}
                     onText={v => updatePhone(i, v)} onCountry={cc => setRow(i, { cc })}
                     placeholder={i === 0 ? '01712-345678 or +971 50 123 4567' : 'Additional number'}>
                     {phones.length > 1 && (
