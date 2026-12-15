@@ -43,6 +43,21 @@ const initialForm = (isEdit, panLead, defaultSource) => {
 // and `interest` (the project, saved as the lead's Project Interest). It never
 // touches the global modal, so the console underneath stays open, and the
 // Project Interest field is hidden because the console fills it.
+// addLeadFn reports why it failed; say that instead of always blaming the connection.
+function addLeadFailure(res) {
+  if (res?.invalid) return 'Could not save: the phone number is not valid. Check the digits and country code.';
+  const status = res?.status;
+  if (status === 401 || status === 403) return 'Could not save: the server refused it (' + status + '). Your session may have expired. Sign out and back in, then try again.';
+  if (status === 409) return 'Could not save: this lead already exists on the server.';
+  if (status >= 500) return 'Could not save: the server had an error (' + status + '). Try again in a moment.';
+  if (status) {
+    let msg = '';
+    try { msg = JSON.parse(res.body || '{}').message || ''; } catch { /* body was not JSON */ }
+    return 'Could not save (' + status + ')' + (msg ? ': ' + String(msg).slice(0, 140) : '') + '.';
+  }
+  return 'Could not save customer — check your connection and try again.';
+}
+
 export default function AddLeadModal({ open, onClose, onCreated, interest: fixedInterest } = {}) {
   const app = useApp();
   const { user, refreshDB, showToast } = app;
@@ -218,7 +233,8 @@ export default function AddLeadModal({ open, onClose, onCreated, interest: fixed
         setSaving(false);
       }
       if (!res || !res.ok) {
-        showToast('Could not save customer — check your connection and try again.', 'err');
+        console.error('Add lead failed:', res);
+        showToast(addLeadFailure(res), 'err');
         return; // leave the modal open so the user can retry
       }
       closeModal(); refreshDB(); showToast('Lead added', 'ok');
