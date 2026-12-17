@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import Mi from './Mi.jsx';
 import { LoadingBlock } from './Spinner.jsx';
 import { useApp } from '../context/AppContext.jsx';
-import LogCall from './LogCall.jsx';
 import { getLead, getActs, ensureLead, ensureLeadActs, hasFullActs, changeStatus, doneVisit, deleteLead, logNoAnswer, noAnswerLock, attendMeeting, userNameById, MAX_ATTEMPTS, followUpBlock, clearFollowupSuppression } from '../lib/db.js';
 import { hasColumn } from '../lib/supabase.js';
 import { fmtD, fmtDT, fmtBDT, rlabel, scoreLead, scoreLabel, leadDisplayStatus, fmtDateTimeAP } from '../lib/helpers.js';
@@ -391,11 +390,8 @@ function Actions({ l }) {
       <Mi>alarm</Mi>Follow-up
     </button>
   );
-  btns.push(
-    <div key="log-call" className="log-call-wrap">
-      <LogCall leadId={l.id} triggerClassName="btn btn-full" triggerStyle={{ background: 'var(--blue-l)', color: 'var(--accent)' }} />
-    </div>
-  );
+  // Log Call is hidden for now (2026-12-17). To bring it back: import LogCall from './LogCall.jsx' and push
+  // <div key="log-call" className="log-call-wrap"><LogCall leadId={l.id} triggerClassName="btn btn-full" /></div> here.
   btns.push(
     <button key="note" className="btn btn-g btn-full" onClick={() => openModal('note')}>
       <Mi>edit_note</Mi>Add Note
