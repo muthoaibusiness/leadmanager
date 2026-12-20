@@ -74,7 +74,7 @@ export default function ForwardModal() {
   const lead = panLead ? getLead(panLead) : null;
   const status = lead?.status;
   // The same route rules the Lead Panel uses to decide whether the single
-  // "Forward to Agent" button shows; inside the modal they decide which
+  // "Collaborate with Agent" button shows; inside the modal they decide which
   // destination options are offered.
   const teamRoute = status && !['NEGOTIATING', 'DEAL_CLOSED_WON', 'DEAL_CLOSED_LOST', 'NOT_INTERESTED'].includes(status) && lead?.assignedTo === user.id;
   const tlRoute = status === 'SITE_VISIT_DONE';
@@ -216,7 +216,7 @@ export default function ForwardModal() {
     <div className={`mov${isOpen ? ' on' : ''}`} {...g.backdropProps}>
       <div className="modal" {...g.modalProps}>
         <div className="m-hd">
-          <div className="m-ttl">{isMA ? 'Set Meeting' : 'Forward to Agent'}</div>
+          <div className="m-ttl">{isMA ? 'Set Meeting' : 'Collaborate with Agent'}</div>
           <button className="m-x" onClick={g.requestClose}><Mi>close</Mi></button>
         </div>
 
@@ -225,10 +225,10 @@ export default function ForwardModal() {
           <>
             <div className="m-body">
               <div className="m-hint" style={{ marginBottom: '14px' }}>
-                <Mi>swap_horiz</Mi>The lead changes hands as-is: status, follow-ups, attempts, meeting/visit data and notes all stay; only the owner changes.
+                <Mi>swap_horiz</Mi>The lead goes to them as-is: status, follow-ups, attempts, meeting/visit data and notes all stay; only the owner changes, and you stay on it as a collaborator.
               </div>
               <div className="fl">
-                <label>Forward to</label>
+                <label>Collaborate with</label>
                 <div className="seg">
                   {dests.map(d => (
                     <button key={d.key} type="button" className={`seg-b${dest === d.key ? ' on' : ''}`} onClick={() => { setDest(d.key); setSelected(null); setPq(''); setStep(1); }}>
@@ -285,7 +285,7 @@ export default function ForwardModal() {
             <div className="m-ft">
               <button className="btn btn-g" onClick={g.requestClose}>Cancel</button>
               {dest === 'self'
-                ? <button className="btn btn-p" disabled={selected !== SELF} onClick={submitSelf}><Mi>swap_horiz</Mi>Forward</button>
+                ? <button className="btn btn-p" disabled={selected !== SELF} onClick={submitSelf}><Mi>swap_horiz</Mi>Collaborate</button>
                 : <button className="btn btn-p" disabled={!selected} onClick={() => setStep(2)}>Next</button>}
             </div>
           </>
@@ -345,7 +345,7 @@ export default function ForwardModal() {
             </div>
             <div className="m-ft">
               <button className="btn btn-g" onClick={() => { setStep(1); setSelected(null); }}>Back</button>
-              <button className="btn btn-p" disabled={!offerReady} onClick={submit}>Forward</button>
+              <button className="btn btn-p" disabled={!offerReady} onClick={submit}>Collaborate</button>
             </div>
           </>
         )}
@@ -404,7 +404,7 @@ export default function ForwardModal() {
                 </>
               ) : (
                 <div className="m-hint" style={{ marginBottom: '14px' }}>
-                  <Mi>swap_horiz</Mi>Forward to <strong>{selectedUser?.name}</strong> as-is. Status, follow-ups, attempts, meeting/visit history and notes all stay; only the owner changes.
+                  <Mi>swap_horiz</Mi>Collaborate with <strong>{selectedUser?.name}</strong>: the lead goes to them as-is. Status, follow-ups, attempts, meeting/visit history and notes all stay; only the owner changes.
                 </div>
               )}
             </div>
@@ -413,7 +413,7 @@ export default function ForwardModal() {
                 ? <button className="btn btn-g" onClick={() => setStep(1)}>Back</button>
                 : <button className="btn btn-g" onClick={g.requestClose}>Cancel</button>}
               <button className="btn btn-p" onClick={submit}>
-                <Mi>{isAG ? 'swap_horiz' : 'event_available'}</Mi>{isAG ? 'Forward' : 'Set Meeting'}
+                <Mi>{isAG ? 'swap_horiz' : 'event_available'}</Mi>{isAG ? 'Collaborate' : 'Set Meeting'}
               </button>
             </div>
           </>

@@ -318,9 +318,12 @@ function Actions({ l }) {
     const teamRoute = s !== 'NEGOTIATING' && s !== 'DEAL_CLOSED_WON' && s !== 'DEAL_CLOSED_LOST' && s !== 'NOT_INTERESTED' && l.assignedTo === user.id;
     const tlRoute = s === 'SITE_VISIT_DONE';
     const selfRoute = canSelfForward(user) && l.assignedTo !== user.id;
-    if (!admin && (teamRoute || tlRoute || selfRoute)) btns.push(
+    // Someone who already handed this lead on is a collaborator on it (the Forwarded tab):
+    // it is no longer theirs to pass along, and Self Forward would only take it back.
+    const handedOn = l.assignedTo !== user.id && (l.previousAssignees || []).includes(user.id);
+    if (!admin && !handedOn && (teamRoute || tlRoute || selfRoute)) btns.push(
       <button key="fwd-agent" className="btn btn-g btn-full" onClick={() => openModal('forward-agent')}>
-        <Mi>swap_horiz</Mi>Forward to Agent
+        <Mi>swap_horiz</Mi>Collaborate with Agent
       </button>
     );
   }

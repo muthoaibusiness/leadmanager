@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext.jsx';
-import { queryLeads, countLeads, fetchLeadProjects, fetchLastFollowups } from '../../lib/db.js';
+import { queryLeads, countLeads, fetchLeadProjects, fetchLastFollowups, fetchForwardedTo, userForId } from '../../lib/db.js';
 import { selfInvolved } from '../../lib/leadQuery.js';
 import { STATUS_LABELS, ROLES, canSee, isNiHandler } from '../../lib/constants.js';
 import { rlabel } from '../../lib/helpers.js';
@@ -15,6 +15,8 @@ import useNavState from '../../hooks/useNavState.js';
 import { loadLeadPage, storeLeadPage } from '../../lib/deviceCache.js';
 import useIsPhone from '../../hooks/useIsPhone.js';
 import Mi from '../Mi.jsx';
+import Avatar from '../Avatar.jsx';
+import useUsersLite from '../../hooks/useUsersLite.js';
 import BackButton from '../BackButton.jsx';
 
 // Order the admin's people picker groups the way the pipeline runs, so the
@@ -245,15 +247,29 @@ export default function LeadsView() {
   useEffect(() => () => setLeadCounts(null), [setLeadCounts]);
 
   // The Forwarded tab's badge is a count, so it costs a count query, not rows.
+  // It counts what the Forwarded list shows, so it leaves Not Interested out the same way the list does
+  // (those leads move to the Not Interested handler and would otherwise inflate it: 125 against 32 rows).
   // It is live: realtime lead changes the agent is involved in (inScope keeps
   // leads they held before) bump dbVersion, and the count is asked again.
   if (!isAgent && fwdCount !== 0) setFwdCount(0);
   useEffect(() => {
     if (!isAgent) return;
     let alive = true;
-    countLeads({ user, involved: true, ownTab: 'fwd' }).then(n => { if (alive && n != null) setFwdCount(n); });
+    countLeads({ user, involved: true, ownTab: 'fwd', extra: isNiHandler(user) ? [] : ['status.not.eq.NOT_INTERESTED'] }).then(n => { if (alive && n != null) setFwdCount(n); });
     return () => { alive = false; };
   }, [isAgent, user, dbVersion]);
+
+  // The Forwarded tab's summary cards: who the leads this account handed on are with now.
+  // Asked for the Forwarded tab only; refreshed with the badge when leads change.
+  const showFwdCards = isAgent && !drillAgent && tab === 'fwd';
+  const [fwdTo, setFwdTo] = useState(null);
+  useEffect(() => {
+    if (!showFwdCards) return undefined;
+    let alive = true;
+    fetchForwardedTo(user).then(r => { if (alive && r) setFwdTo(r); });
+    return () => { alive = false; };
+  }, [showFwdCards, user, dbVersion]);
+  useUsersLite((fwdTo || []).map(r => r.id));
 
   const statusOpts = [
     { value: 'ALL', label: 'All status' }, { value: 'FOLLOW_UP', label: 'Follow-up' }, { value: 'FORWARDED', label: 'Forwarded' },
@@ -296,6 +312,21 @@ export default function LeadsView() {
             )}
           </div>
         )}
+        {showFwdCards && fwdTo && fwdTo.length > 0 && (
+          <div className="lvx-fwd" aria-label="Forwarded leads by person">
+            <div className="lvx-fwd-c lvx-fwd-all"><b>{fwdTo.reduce((n, r) => n + r.count, 0)}</b><span>Forwarded</span></div>
+            {fwdTo.map(r => {
+              const u = userForId(r.id);
+              const name = u?.name || (r.id ? 'Former colleague' : 'Unassigned');
+              return (
+                <div key={r.id || 'none'} className="lvx-fwd-c" title={name}>
+                  <Avatar name={name} avatar={u?.avatar} className="kpi-av lvx-fwd-av" />
+                  <div className="lvx-fwd-tx"><b>{r.count}</b><span>{name}</span></div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {/* Everything applies live, no apply button. */}
         <div className="rqx-bar">
           <label className="bk-search rqx-search">
@@ -320,7 +351,7 @@ export default function LeadsView() {
           </div>
         </div>
         <LeadTable leads={result.rows} total={result.total} page={page} onPage={setPage} pageSize={pageSize} loading={loading}
-          lastFu={fu.map} fuPending={fu.rows !== result.rows} />
+          lastFu={fu.map} fuPending={fu.rows !== result.rows} collab={showFwdCards} />
       </div>
     </div>
   );

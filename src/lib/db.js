@@ -7,7 +7,7 @@ import { leadFilterParam, ORDER, ORDER_LEGACY } from './leadQuery.js';
 import { COUNTED } from './contactPerf.js';
 import { hasFollowupTable, fToR, pendingFor, rememberPending, followupLine } from './followups.js';
 import { typeOf } from './followupTypes.js';
-import { sbGet, sbGetAll, sbCount, sbPage, hasColumn, sbRpc, sbRpcCall, sbUpdate, sbPatchRows, sbInsert, sbUpsert, sbMarkRead, sbDelete, sbDeleteLeads, sbUserIdsByRole, sbActsForLead, sbLoadActWindow, sbLoadLeadUpdates, sbLoadLeadsSince, ACT_WINDOW_DAYS, lToR, rToL, uToR, rToU, tToR, rToT, aToR, rToA, rToN, tgToR, rToTg, pToR, rToP, bkToR, rToBk, cToR, rToC, hrToR, rToHr, sbUpsertNotifs } from './supabase.js';
+import { sbGet, sbGetAll, sbCount, sbPage, hasColumn, sbRpc, sbRpcCall, sbUpdate, sbPatchRows, sbInsert, sbUpsert, sbMarkRead, sbDelete, sbDeleteLeads, sbUserIdsByRole, sbGetUsersLite, sbActsForLead, sbLoadActWindow, sbLoadLeadUpdates, sbLoadLeadsSince, ACT_WINDOW_DAYS, lToR, rToL, uToR, rToU, tToR, rToT, aToR, rToA, rToN, tgToR, rToTg, pToR, rToP, bkToR, rToBk, cToR, rToC, hrToR, rToHr, sbUpsertNotifs } from './supabase.js';
 // Bumped from propcrm_v1 when the cloud load became tenant-scoped: every
 // existing browser is carrying a full multi-tenant snapshot under the old key,
 // and mergeDB would happily fold it back in on top of the scoped one. A new key
@@ -667,6 +667,40 @@ export async function queryLeads(opts = {}, { page = 0, size = 15, sort = 'newes
   }
   if (!res) return null;
   return { rows: cacheLeads(res.rows), total: res.total };
+}
+
+// ── Accounts outside the cached roster ───────────────────────────────────
+// An Agent's snapshot holds only their own users row, so the people on a lead
+// (who it went to, who held it before) are mostly not in db.users. They are
+// looked up by id and kept in this side map, NOT in _DB: the roster arrays drive
+// team scoping, and a stranger in them would change what a Team Lead can see.
+const _userLite = new Map();
+const _userAsked = new Set();
+export function userForId(id) {
+  return (id && (getDB().users || []).find(u => u.id === id)) || _userLite.get(id) || null;
+}
+// Fetch whichever of `ids` are not known yet. Resolves true when something arrived,
+// so the caller knows to re-render.
+export async function ensureUsersLite(ids) {
+  const need = [...new Set((ids || []).filter(Boolean))].filter(id => !userForId(id) && !_userAsked.has(id));
+  if (!need.length) return false;
+  need.forEach(id => _userAsked.add(id));
+  const rows = await sbGetUsersLite(`id=in.(${encodeURIComponent(need.map(i => '"' + i + '"').join(','))})`);
+  if (!rows) { need.forEach(id => _userAsked.delete(id)); return false; } // failed: allow a retry
+  rows.forEach(r => { const u = rToU(r); _userLite.set(u.id, u); });
+  return rows.length > 0;
+}
+
+// The Forwarded tab's summary: for each person, how many of the leads this account
+// handed on are now with them. Same set as the tab's list and badge (Not Interested
+// left out), reduced to one column so it stays small however many leads there are.
+export async function fetchForwardedTo(user) {
+  const extra = isNiHandler(user) ? [] : ['status.not.eq.NOT_INTERESTED'];
+  const rows = await sbGetAll(leadPath({ user, involved: true, ownTab: 'fwd', extra }, 'select=assigned_to'));
+  if (!rows) return null;
+  const by = new Map();
+  rows.forEach(r => { const k = r.assigned_to || ''; by.set(k, (by.get(k) || 0) + 1); });
+  return [...by.entries()].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count);
 }
 
 // Every matching lead, paginated internally. This is the escape hatch for the

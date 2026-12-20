@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Mi from './Mi.jsx';
 import Avatar from './Avatar.jsx';
+import PeopleStack from './PeopleStack.jsx';
+import useUsersLite from '../hooks/useUsersLite.js';
+import { peopleIds } from '../lib/leadPeople.js';
 import './booking/ShopBooking.css';
 import { fmtDateTimeAP, fmtRel, leadDisplayStatus, rlabel, ini, avc } from '../lib/helpers.js';
 import { SRC_LABELS, ROLES, effectiveRole, canSeeDealValue, maskDealValue } from '../lib/constants.js';
@@ -107,11 +110,13 @@ function AgentCell({ lead }) {
 //                      and slicing here would reorder 15 rows out of thousands
 //                      and produce a wrong page, so both are skipped and the
 //                      pager reports up to the caller.
-export default function LeadTable({ leads, total = null, page: pageProp, onPage, pageSize = PAGE_SIZE, loading = false, lastFu = {}, fuPending = false }) {
+export default function LeadTable({ leads, total = null, page: pageProp, onPage, pageSize = PAGE_SIZE, loading = false, lastFu = {}, fuPending = false, collab = false }) {
   const { setPanLead, setChatTarget, chatOk, user, refreshDB, showToast, sortBy } = useApp();
   const server = total != null;
   // An agent's list holds only their own leads, so the Agent column only repeats them; Team Leads and Management keep it.
-  const showAgent = effectiveRole(user) !== ROLES.AGENT;
+  // `collab` (an Agent's Forwarded tab) shows the Agent column as the heads of everyone on the lead.
+  const showAgent = effectiveRole(user) !== ROLES.AGENT || collab;
+  useUsersLite(collab ? leads.flatMap(peopleIds) : []);
   const [ownPage, setOwnPage] = useState(0);
   const page = server ? (pageProp || 0) : ownPage;
   const setPage = server ? (onPage || (() => {})) : setOwnPage;
@@ -179,7 +184,7 @@ export default function LeadTable({ leads, total = null, page: pageProp, onPage,
           </button>
         </th>
       )}
-      {COLS.map((c, i) => (c === 'Agent' && !showAgent ? null : <th key={c} className={`lt-h${i}`}>{c}</th>))}
+      {COLS.map((c, i) => (c === 'Agent' && !showAgent ? null : <th key={c} className={`lt-h${i}${c === 'Agent' && collab ? ' lt-wide' : ''}`}>{c === 'Agent' && collab ? 'Collaborators' : c}</th>))}
     </tr>
   );
   const first = leads.length ? page * pageSize + 1 : 0;
@@ -245,7 +250,7 @@ export default function LeadTable({ leads, total = null, page: pageProp, onPage,
                     <td className="lt-c-src"><span className="lt-src">{SRC_LABELS[l.source] || l.source || '—'}</span></td>
                     <td className="lt-c-prop" title={l.propertyInterest || undefined}>{l.propertyInterest || '—'}</td>
                     <td className="lt-c-status">{(() => { const ds = leadDisplayStatus(l); return <span className={`bdg lt-st ${ds.cls}`}><i className="bk-dot" />{ds.label}</span>; })()}</td>
-                    {showAgent && <td className="lt-c-agent"><AgentCell lead={l} /></td>}
+                    {showAgent && <td className="lt-c-agent">{collab ? <PeopleStack lead={l} /> : <AgentCell lead={l} />}</td>}
                     <td className="lt-c-act"><LastActivityCell lead={l} fromServer={lastFu[l.id]} pending={fuPending} /></td>
                     <td className="lt-c-next"><NextFollowCell lead={l} /></td>
                     <td className="lt-created">{fmtDateTimeAP(l.createdAt)}</td>
