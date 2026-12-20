@@ -57,7 +57,9 @@ export default function AgentDash() {
   // step's test is part of the earlier one's.
   const pipeQ = useMemo(() => {
     const mine = { user, involved: false };
-    const reached = (t) => ({ user, involved: true, extra: [t] });
+    // Same date rule as the cards above (leads created in the picked range), so the whole
+    // funnel follows the calendar and only narrows.
+    const reached = (t) => ({ user, involved: true, start: win?.start, end: win?.end, extra: [t] });
     const inStatus = (list) => `status.in.(${list.join(',')})`;
     const offer = or(forwardedToRole(user.id, ROLES.TL), inStatus(['OFFER_SENT', 'NEGOTIATING', 'DEAL_CLOSED_WON']));
     const done = or(inStatus(['SITE_VISIT_DONE']), 'site_visit_done_date.not.is.null', offer);
@@ -71,7 +73,7 @@ export default function AgentDash() {
       won: reached(eq('status', 'DEAL_CLOSED_WON')),
       overdue: { ...mine, extra: [eq('status', 'SITE_VISIT_SCHEDULED'), lt('meeting_date', todayStart.toISOString())] },
     };
-  }, [user]);
+  }, [user, win?.start, win?.end]);
   const pipe = useLeadCounts(pipeQ);
   const counts = useLeadCounts(cardQ);
   // Conversion rate = the Interested card × 100 ÷ the Total Leads card, so it always
@@ -159,12 +161,12 @@ export default function AgentDash() {
   return (
     <>
       <div className="iad-page">
-      {/* Two columns from the top: the dashboard on the left, the follow-up
-          to-do  on the right. */}
+      {/* Greeting, above both columns, so the To-Do card and the first row of cards start level */}
+      <DashGreeting user={user} />
+
+      {/* Two columns: the dashboard on the left, the follow-up to-do on the right. */}
       <div className="iad-layout iad-top">
       <div className="iad-main">
-      {/* Greeting */}
-      <DashGreeting user={user} />
 
       {/* All-time totals — every lead received / actioned.
           Each value is a server-side count and each click fetches that set one

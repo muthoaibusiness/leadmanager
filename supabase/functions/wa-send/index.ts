@@ -9,7 +9,7 @@
 // are rotated by an operator with CR-001 runbook A.
 
 import {
-  CORS, json, WASENDER_BASE, SUPABASE_URL, SERVICE_KEY, getCredentials, sbPatch, sbUpsert, phoneToJid,
+  CORS, json, WASENDER_BASE, SUPABASE_URL, SERVICE_KEY, getCredentials, sbPatch, sbUpsert, sbSelect, phoneToJid,
 } from "../_shared/wa.ts";
 import { verifiedActor, actorDepsFromEnv } from "../_shared/actor.ts";
 import { normPhone } from "../_shared/phone.ts";
@@ -118,6 +118,15 @@ async function sendViaMeta(body: SendBody): Promise<Response> {
     return json({ error: reason }, status);
   };
   if (!to) return await fail("This thread has no sendable phone number.", 422);
+  // Meta delivers free text and files only while the customer's last message is under 24 hours old.
+  // Outside that window it still accepts the call and fails the delivery later, so check first.
+  try {
+    const last = await sbSelect(`wa_messages?conversation_id=eq.${encodeURIComponent(body.conversationId as string)}&direction=eq.IN&select=wa_timestamp&order=wa_timestamp.desc&limit=1`);
+    const at = last?.[0]?.wa_timestamp ? new Date(last[0].wa_timestamp).getTime() : 0;
+    if (!at || Date.now() - at > 24 * 3600 * 1000) {
+      return await fail("WhatsApp 24-hour window is closed: this customer has not written in the last 24 hours, so Meta will not deliver it. Ask them to message the Meta number first, or send an approved template.", 409);
+    }
+  } catch (e) { console.error("window check failed", e); /* fail open: Meta decides */ }
   const payload = body.type && body.type !== "text"
     ? mediaPayload(to, body.type, body.mediaUrl || "", body.caption || "", body.mediaName || "")
     : textPayload(to, body.text || "");

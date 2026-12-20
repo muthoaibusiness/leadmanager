@@ -55,6 +55,7 @@ export default function AccountsView() {
   const teamOf = (u) => (u.role === ROLES.TL ? teamByLead[u.id] : teamById[u.teamId]) || null;
 
   const [q, setQ] = useNavState('accounts.q', '');
+  const [pt, setPt] = useNavState('accounts.ptab', 'list'); // phones only: the figures or the user list
   const [selected, setSelected] = useState(() => new Set());
   const [page, setPage] = useNavState('accounts.page', 0);
   const [size, setSize] = useNavState('accounts.size', 10);
@@ -237,14 +238,18 @@ export default function AccountsView() {
     <div className="bk acx">
       <div className="rqx-wrap acx-wrap">
         {tabBar}
+        <div className="anx-ptabs" role="tablist" aria-label="Show">
+        <button type="button" role="tab" className="bk-chip" aria-selected={pt === 'stats'} aria-pressed={pt === 'stats'} onClick={() => setPt('stats')}><Mi>monitoring</Mi>Stats</button>
+        <button type="button" role="tab" className="bk-chip" aria-selected={pt === 'list'} aria-pressed={pt === 'list'} onClick={() => setPt('list')}><Mi>groups</Mi>Users</button>
+      </div>
 
-        <div className="rqi-kpis acx-kpis">
+        <div className={`rqi-kpis acx-kpis${pt === 'list' ? ' anx-pt-hide' : ''}`}>
           {kpis.map(([ic, l, v, s]) => (
             <div key={l} className="rqi-k"><span className="rqi-ki"><Mi>{ic}</Mi></span><span className="bk-cap">{l}</span><b>{v}</b><span className="rqi-ks">{s}</span></div>
           ))}
         </div>
 
-        <div className="acx-toolbar">
+        <div className={`acx-toolbar${pt === 'stats' ? ' anx-pt-hide' : ''}`}>
         <div className="rqx-bar">
           <label className="bk-search rqx-search">
             <Mi>search</Mi>
@@ -267,7 +272,7 @@ export default function AccountsView() {
         </div>
         </div>
 
-        <section className="rqx-card acx-card" aria-label="Users">
+        <section className={`rqx-card acx-card${pt === 'stats' ? ' anx-pt-hide' : ''}`} aria-label="Users">
           {pageRows.length === 0 ? (
             <div className="bk-empty bk-empty-lg">
               <Mi>{filtered ? 'search_off' : 'group'}</Mi>

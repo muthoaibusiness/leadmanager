@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import Mi from './Ic.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { saveProject } from '../../lib/projects.js';
-import { getProperty } from '../../lib/db.js';
+import { getProperty, normalizePhone } from '../../lib/db.js';
 import {
   DOCS, DSTAGE, docReady, docState, stageOf, genText, fileKind,
   uploadKitFile, approveKit, addShopLog, buildProjectFloorPlans, locationMessage, docKey, absUrl,
   readBrochure, readBrochureDetails, applyBrochureDetails, buildProjectMap,
 } from '../../lib/shopDocs.js';
+import { loadWaProjects, matchWaProject } from '../../lib/projectSend.js';
 import { waAccountFor, waConversationForLead, waSendMessage, waRetry, WA_ACCOUNT_LABEL } from '../../lib/wa.js';
 import { fmtAgo } from '../../lib/helpers.js';
 import DocViewer from './DocViewer.jsx';
@@ -110,6 +111,7 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
   const approve = async (k, on = true) => { setBusy(true); const ok = await approveKit(cid, docKey(k, project), user, on); setBusy(false); if (ok) { reload(); showToast(on ? 'Approved. It can now be sent to clients.' : 'Approval withdrawn.', 'ok'); } else showToast('Could not change the approval', 'err'); };
 
   const [sending, setSending] = useState('');
+  const [sharing, setSharing] = useState(false);
   // The brochure is a link on the project (label "Brochure"); management sets it from the viewer.
   const saveBrochure = async (url) => {
     const keep = (project.media?.links || []).filter(l => !/brochure/i.test(l.label || ''));
@@ -191,6 +193,62 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
     showToast(failed || `${sent.length} document${sent.length > 1 ? 's' : ''} sent to ${client} from ${WA_ACCOUNT_LABEL[conv.account]}${skipped ? ` (${skipped} have no file yet)` : ''}`, failed ? 'err' : 'ok');
   };
 
+  // From the agent’s own WhatsApp, two ways. Files (asFiles): the browser’s share sheet carries the real files;
+  // the agent picks WhatsApp and the lead’s chat. Chat (links): wa.me opens the lead’s chat with the number filled
+  // in and the message typed, documents as links (a wa.me link cannot attach files). Generated documents
+  // (price, payment plan, …) are always text. A project brochure with
+  // no uploaded kit file uses the bot list’s bucket file (wa_projects). Logged in History like a relay send.
+  const share = async (asFiles = true) => {
+    if (!chosen.length || sharing) return;
+    const num = picked?.phone ? String(normalizePhone(picked.phone) || '').replace(/\D/g, '') : '';
+    // A share sheet cannot pick the recipient, so the lead's number is copied first: paste it in WhatsApp's search.
+    if (asFiles && num && navigator.clipboard?.writeText) navigator.clipboard.writeText(num).then(() => showToast(`Number ${num} copied. Paste it in WhatsApp to pick ${client || 'the lead'}.`, 'ok')).catch(() => {});
+    setSharing(true);
+    try {
+      const loc = locationMessage(project);
+      const bot = matchWaProject(project, await loadWaProjects());
+      const lines = [client ? `Hello ${client},` : 'Hello,', project.name];
+      const items = []; // files: { url, name, mime }
+      const sent = [];
+      for (const d of chosen) {
+        const L = lib[d.k] || {};
+        const bucketBrochure = d.k === 'brochure' && !L.url && bot?.brochure_url ? bot.brochure_url : '';
+        if (d.t === 'gen') { lines.push(`\n${genText(d.k, project, shop, floorName)}`); sent.push(d.k); }
+        else if (L.plans?.length) { L.plans.forEach(x => items.push({ url: absUrl(x.url), name: `${x.name}.${(x.mime || 'image/jpeg').split('/')[1] || 'jpg'}`, mime: x.mime || 'image/jpeg' })); sent.push(d.k); }
+        else if (d.k === 'locmap' && !L.url && loc) { lines.push(`\n${loc.text}`); sent.push(d.k); }
+        else if (L.url || bucketBrochure) {
+          const url = absUrl(L.url || bucketBrochure);
+          const mime = L.mime || (/\.pdf(\?|$)/i.test(url) ? 'application/pdf' : /\.png(\?|$)/i.test(url) ? 'image/png' : /\.pdf$/i.test(L.name || '') || d.k === 'brochure' ? 'application/pdf' : 'image/jpeg');
+          items.push({ url, name: L.name || `${project.name} ${d.n}.${mime === 'application/pdf' ? 'pdf' : mime.split('/')[1]}`, mime, label: d.n });
+          sent.push(d.k);
+        } else if (L.link) { lines.push(`\n${d.n}: ${absUrl(L.link)}`); sent.push(d.k); }
+      }
+      if (!sent.length) { showToast('Nothing to share yet: the selected documents have no file.', 'err'); return; }
+
+      let done = false;
+      if (asFiles && items.length && typeof navigator !== 'undefined' && navigator.canShare && navigator.share) {
+        try {
+          const files = await Promise.all(items.map(async it => {
+            const r = await fetch(it.url);
+            if (!r.ok) throw new Error('fetch');
+            return new File([await r.blob()], it.name, { type: it.mime });
+          }));
+          if (navigator.canShare({ files })) {
+            await navigator.share({ files, text: lines.join('\n') });
+            done = true;
+          }
+        } catch (e) { if (e?.name === 'AbortError') return; /* cancelled: log nothing */ }
+      }
+      if (!done) {
+        items.forEach(it => lines.push(`\n${it.label || it.name}: ${it.url}`));
+        const win = window.open(`https://wa.me/${num}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
+        if (!win) { showToast('The browser blocked the WhatsApp window. Allow pop-ups and try again.', 'err'); return; }
+      }
+      await addShopLog(cid, { propertyId: project.id, unitId: shop.code, kind: 'docs_sent', client, contact: picked?.phone ? mask(picked.phone) : '', channel: 'WhatsApp · agent’s own', docs: sent }, user);
+      reload();
+    } finally { setSharing(false); }
+  };
+
   if (!loaded) return <div className="bk-hint">Loading documents…</div>;
   if (missing) return <div className="bk-taken"><Mi>info</Mi><div><b>Document kit is not set up</b><span>Apply supabase/migrations/0071_shop_docs.sql to turn it on.</span></div></div>;
 
@@ -243,10 +301,12 @@ export function DocsTab({ project, shop, floorName, store, client: picked }) {
             <b>{client}</b>
             <span className="bkd-from">{picked.phone ? `${picked.phone}${fromLabel ? ` · from ${fromLabel}` : ''}` : 'No phone number'}</span>
           </div>
-        ) : <div className="bk-hint">Choose a customer above to send documents.</div>}
+        ) : <div className="bk-hint">Choose a lead above to send documents.</div>}
         <button type="button" className="bk-btn primary" disabled={!chosen.length || !picked?.phone || !!sending} onClick={send}>
           {sending ? sending : chosen.length ? `Send ${chosen.length} document${chosen.length > 1 ? 's' : ''} on WhatsApp` : 'Select documents'}
         </button>
+        <button type="button" className="bk-btn" disabled={!chosen.length || !!sending || sharing} onClick={() => share(true)} title="Share the real files from your WhatsApp; the lead's number is copied to paste"><Mi>attach_file</Mi> {sharing ? 'Preparing…' : 'Share files from my WhatsApp'}</button>
+        <button type="button" className="bk-btn" disabled={!chosen.length || !picked?.phone || !!sending || sharing} onClick={() => share(false)} title="Opens your WhatsApp chat with this lead, documents as links"><Mi>chat</Mi> Chat with {client || 'lead'} (links)</button>
         {!manage && <div className="bk-hint">Management adds and approves the files.</div>}
       </div>
       <input ref={file} type="file" hidden accept=".pdf,image/png,image/jpeg,image/webp" onChange={upload} />

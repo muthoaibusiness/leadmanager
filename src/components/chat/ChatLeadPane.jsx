@@ -3,20 +3,27 @@ import Mi from '../Mi.jsx';
 import AdSourceCard from './AdSourceCard.jsx';
 import ChatSendPanel from './ChatSendPanel.jsx';
 import { useApp } from '../../context/AppContext.jsx';
-import { addLeadFn } from '../../lib/db.js';
-import { waLinkLead, waSeesMetaChats } from '../../lib/wa.js';
+import { addLeadFn, getProperties, updLead } from '../../lib/db.js';
+import { waLinkLead, waSeesMetaChats, waSeesAllChats } from '../../lib/wa.js';
 import { projectForLead } from '../../lib/projectSend.js';
 import { avc, ini, fmtBDT, leadDisplayStatus, srclabel } from '../../lib/helpers.js';
+
+// Project picked for threads that have no lead yet survives a reload (per device).
+const PICK_KEY = 'wa.threadProject';
+const loadPicked = () => { try { return JSON.parse(localStorage.getItem(PICK_KEY)) || {}; } catch { return {}; } };
+const savePicked = (m) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(m)); } catch { /* quota: pick stays in memory */ } };
 
 // Right rail of Conversations: who this client is in the CRM, what they want, where they came
 // from, and the project files to send them. Links the thread to an existing lead when the phone
 // matches and offers to create one when it doesn't.
 export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisabled, onOpenLead }) {
-  const { user, setPanLead, showToast } = useApp();
+  const { user, setPanLead, showToast, refreshDB } = useApp();
   const [creating, setCreating] = useState(false);
+  // Project picked for a thread with no lead yet, keyed by thread so it never leaks into another chat.
+  const [picked, setPicked] = useState(loadPicked);
   const isMeta = conv?.account === 'meta';
-  // On a Meta thread only an account with the 'Meta chats' grant (Mehjabeen) may add it to the CRM.
-  const canAdd = !isMeta || waSeesMetaChats(user);
+  // On a Meta thread only an account with the 'Meta chats' grant (Mehjabeen) or full chat access (admins) may add it to the CRM.
+  const canAdd = !isMeta || waSeesMetaChats(user) || waSeesAllChats(user);
 
   if (!conv) return null;
 
@@ -30,7 +37,7 @@ export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisable
       // addLeadFn is async and answers { ok, id }; an existing lead with this number comes back as ok too.
       const res = await addLeadFn(
         conv.name || conv.phone, conv.phone, null, '', null, '—',
-        source, conv.adMeta?.title || '', 0, '', '', user
+        source, conv.adMeta?.title || '', '', '', user
       );
       if (!res?.ok || !res.id) { showToast(res?.invalid ? 'Could not create a lead — invalid phone number.' : 'Could not create the lead. Try again.', 'err'); return; }
       await waLinkLead(conv.id, res.id);
@@ -42,8 +49,15 @@ export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisable
   };
 
   const ds = lead ? leadDisplayStatus(lead) : null;
-  const project = lead ? projectForLead(lead) : null;
+  const props = getProperties().filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name));
+  const pickedName = picked[conv.id] || '';
+  const project = lead ? projectForLead(lead) : (props.find(p => p.name === pickedName) || null);
   const wants = project?.name || lead?.propertyInterest || '';
+  // With a lead the tag is saved on it (Project Interest); without one it only picks the files to send.
+  const tagProject = (name) => {
+    if (lead) { updLead(lead.id, { propertyInterest: name }); refreshDB?.(); showToast(name ? 'Project tagged.' : 'Project tag removed.', 'ok'); }
+    else setPicked(m => { const n = { ...m, [conv.id]: name }; savePicked(n); return n; });
+  };
 
   return (
     <aside className="wa-pane cvp">
@@ -61,6 +75,14 @@ export default function ChatLeadPane({ conv, lead, onLinked, onSend, sendDisable
         ) : canAdd ? (
           <button type="button" className="cvp-link" disabled={creating} onClick={createLead}><Mi>person_add</Mi>{creating ? 'Adding…' : isMeta ? 'Add to CRM as lead' : 'No lead for this number. Create one'}</button>
         ) : null}
+      </section>
+
+      <section className="cvp-card">
+        <span className="cvp-cap">Project</span>
+        <select className="cvp-sel" aria-label="Tag a project" value={project?.name || ''} onChange={e => tagProject(e.target.value)}>
+          <option value="">{lead && wants && !project ? `${wants} (not in catalog)` : 'Tag a project…'}</option>
+          {props.map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+        </select>
       </section>
 
       {lead && (

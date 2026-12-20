@@ -49,7 +49,7 @@ import './components/project/AvailableUnitsTab.css';
 // page so later navigation never waits on the network.
 const PAGES = {
   AgentDash: () => import('./components/dashboards/AgentDash.jsx'),
-  TeamLeadDash: () => import('./components/dashboards/TeamLeadDash.jsx'),
+  TeamLeadDash: () => import('./components/dashboards/TeamLeadHome.jsx'),
   ManagementDash: () => import('./components/dashboards/ManagementDash.jsx'),
   MasterDash: () => import('./components/dashboards/MasterDash.jsx'),
   LeadsView: () => import('./components/views/LeadsView.jsx'),
@@ -344,13 +344,13 @@ function PageHero() {
     customers: { sub: 'Every unit buyer, by project' },
     properties: { sub: `${props.length} project${props.length === 1 ? '' : 's'} · ${propAvail} unit${propAvail === 1 ? '' : 's'} available` },
     reports: { sub: 'Live sales analytics' },
-    agentperf: { sub: 'Agent scorecards, project leaderboard, Facebook & Meta' },
+    agentperf: { sub: '' },
     perfreports: { sub: '' },
     fbleads: { sub: 'Lead Ads forms → CRM' },
     bookings: { sub: 'Payments, instalments & dues' },
     team: { sub: `${teamAgents} agents` },
     accounts: { sub: '' },
-    requests: { sub: 'Approve agent unit holds' },
+    requests: { sub: '' },
     inventory: { sub: '' },
     profile: { sub: 'Manage your details & avatar' },
     companies: { sub: 'Company-wise overview' },
@@ -412,14 +412,15 @@ function PageHero() {
 
   // The customers list: the header's breadcrumb already names the page, so the title and its count give way
   // to the buttons. A drill-down (an agent's or a team's customers) keeps its title: it says whose they are.
-  // The Users page (accounts) has no title either: the breadcrumb names it.
-  const bareLeads = (view === 'leads' && !drilled) || view === 'accounts';
+  // The Users and Analytics pages have no title either: the breadcrumb names them.
+  const bareLeads = (view === 'leads' && !drilled) || view === 'accounts' || view === 'agentperf' || view === 'requests';
   return (
     <div className={`hero${view === 'pipeline' ? ' hero-compact' : ''}${phoneLeads || phoneSub || bareLeads ? ' hero-acts-only' : ''}`}>
       {!phoneLeads && !phoneSub && !bareLeads && <div className="hero-main">
         <h1 className="hero-title">{title}</h1>
         {sub && <div className="hero-sub">{sub}</div>}
       </div>}
+      {view === 'leads' && !drilled && !phoneLeads && !phoneSub && <div className="hero-lead-tabs" id="hero-tabs" />}
       {actions.length > 0 && (phoneSub ? (actsSlot && createPortal(<>{actions}</>, actsSlot)) : <div className="hero-acts">{actions}</div>)}
     </div>
   );
@@ -597,6 +598,14 @@ export default function App() {
     let freshDB;
     if (sbData && sbData.users && sbData.users.length) {
       freshDB = (local && local.users && local.users.length) ? mergeDB(sbData, local) : sbData;
+      // MANAGEMENT and MASTER are sent the whole company's accounts, so for them the
+      // cloud list is complete: a cached account it no longer lists was deleted
+      // elsewhere (Supabase, another admin, another device) and must go, or it sits
+      // in Accounts forever. Narrower roles get a partial list, so they keep the merge.
+      if (freshDB !== sbData && (forUser?.role === 'MANAGEMENT' || forUser?.role === 'MASTER')) {
+        const cloudIds = new Set(sbData.users.map(u => u.id));
+        freshDB.users = freshDB.users.filter(u => cloudIds.has(u.id) || u.id === forUser.id);
+      }
     } else {
       freshDB = (local.users && local.users.length) ? local : seedDB();
     }

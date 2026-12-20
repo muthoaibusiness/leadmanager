@@ -90,7 +90,7 @@ export default function BookPanel({ project, shop, client, onDone }) {
       </div>
 
       <button type="button" className="bk-btn primary" disabled={!ready} onClick={book}>{/^shop/i.test(shop.type || shop.code) ? 'Book shop' : 'Book unit'} {shop.code}</button>
-      <div className="bk-hint">{!client ? 'Choose a customer above to continue.' : price > 0 ? 'Sent to management for approval; the shop is held meanwhile.' : 'Enter the customer price.'}</div>
+      <div className="bk-hint">{!client ? 'Choose a lead above to continue.' : price > 0 ? 'Sent to management for approval; the shop is held meanwhile.' : 'Enter the customer price.'}</div>
     </div>
   );
 }

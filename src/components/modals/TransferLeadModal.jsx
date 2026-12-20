@@ -34,9 +34,10 @@ export default function TransferLeadModal({ leadIds = null, open = null, onClose
     return { teamId: t.id, tlName: tl ? tl.name : 'Team ' + t.id };
   }).sort((a, b) => a.tlName.localeCompare(b.tlName));
 
-  // Find all agents under the currently selected team
+  // Everyone who works leads in the selected team: its agents and its Team Lead (a
+  // Team Lead may work leads personally too).
   const agents = selectedTeamId
-    ? (db.users || []).filter(u => u.teamId === selectedTeamId && u.role === ROLES.AGENT && u.isActive !== false).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+    ? (db.users || []).filter(u => u.teamId === selectedTeamId && (u.role === ROLES.AGENT || u.role === ROLES.TL) && u.isActive !== false).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
     : [];
 
   if (useChanged(isOpen) && isOpen) {
@@ -98,7 +99,7 @@ export default function TransferLeadModal({ leadIds = null, open = null, onClose
             >
               <option value="">{selectedTeamId ? (agents.length ? '— Choose Agent —' : 'No Agents in this team') : '— Select a Team first —'}</option>
               {agents.map(u => (
-                <option key={u.id} value={u.id}>{u.name}</option>
+                <option key={u.id} value={u.id}>{u.role === ROLES.TL ? `${u.name} (Team Lead)` : u.name}</option>
               ))}
             </select>
           </div>

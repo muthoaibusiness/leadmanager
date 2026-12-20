@@ -124,8 +124,8 @@ export function buildAgentPerf(db, { periodDays = 30, start = null, end = null, 
   const speed = (r) => r.resp == null ? 0.4 : 1 - Math.min(r.resp / 48, 1);
   rows.forEach(r => {
     if (r.u.role === ROLES.AGENT) {
-      r.score = Math.round(100 * (0.25 * (r.contactRate / 100) + 0.2 * (r.sourced / mxSourced) + 0.2 * (r.meetingsSet / Math.max(1, r.sourced))
-        + 0.15 * (r.showRate / 100) + 0.1 * (r.sentTL / Math.max(1, r.mReceived)) + 0.1 * speed(r)));
+      r.score = Math.round(100 * (0.3 * (r.contactRate / 100) + 0.2 * (r.sourced / mxSourced) + 0.2 * (r.meetingsSet / Math.max(1, r.sourced))
+        + 0.15 * (r.showRate / 100) + 0.15 * speed(r)));
     } else {
       r.score = Math.round(100 * (0.45 * (r.closeRate / 100) + 0.35 * (r.revenue / mxRev) + 0.2 * (r.won / Math.max(1, r.won + r.lost + r.negotiation))));
     }

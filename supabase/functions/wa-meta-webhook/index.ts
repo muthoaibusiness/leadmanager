@@ -71,6 +71,28 @@ async function findLeadId(phone: string): Promise<string | null> {
   return rows?.[0]?.id ?? null;
 }
 
+// A number that is not a lead yet lands in preleads (WA = "Meta"), the same holding table the bots use.
+// A row another channel already made is left alone; a Meta one just collects what the customer says.
+// Only WA=Eyad/Jaber rows are picked up by the bots' follow-up and auto-forward jobs, so "Meta" is inert there.
+// "Add to CRM as lead" then creates the lead and a trigger (migration 0080) marks this row forwarded.
+const MAX_LOG = 50;
+async function trackPrelead(phone: string, name: string, line: string, at: string) {
+  try {
+    const rows = await sbSelect(`preleads?phone=eq.${encodeURIComponent(phone)}&select=id,WA,name,message_logs&limit=1`);
+    const row = rows?.[0];
+    if (!row) {
+      await sbUpsert("preleads", [{ phone, name: name || null, WA: "Meta", first_message_at: at, message_logs: line ? [line] : [] }], "phone");
+      return;
+    }
+    if (row.WA !== "Meta") return;
+    const logs: string[] = Array.isArray(row.message_logs) ? row.message_logs : [];
+    await sbPatch("preleads", `id=eq.${encodeURIComponent(row.id)}`, {
+      message_logs: line ? [...logs, line].slice(-MAX_LOG) : logs,
+      ...(!row.name && name ? { name } : {}),
+    });
+  } catch (e) { console.error("trackPrelead error", e); }
+}
+
 async function handleMessage(m: any, contacts: any[]) {
   const phone = String(m.from ?? "").replace(/\D/g, "");
   const id = String(m.id ?? "");
@@ -125,6 +147,8 @@ async function handleMessage(m: any, contacts: any[]) {
     media_url: mediaUrl, media_mime: mime, media_name: name, media_size: size,
     status: "DELIVERED", sender_name: profile, wa_timestamp: at,
   }]);
+
+  if (!leadId) await trackPrelead(phone, profile, String(text || caption || name || `[${kind}]`).slice(0, 500), at);
 
   await sbRpc("wa_bump_unread", {
     p_conv: convId, p_preview: String(text || caption || name || kind).slice(0, 180), p_at: at, p_dir: "IN",

@@ -82,6 +82,13 @@ export const createAccount = (fields) => saved('create', fields);
 
 // On success the caller runs db.unassignDeletedUser, which drops the cached
 // row together with its leads and team.
-export const deleteAccount = (userId) => call('delete', { userId });
+// An account the server no longer has (a row this browser still lists after it was
+// removed elsewhere) is already gone: report success so the caller clears it from
+// the cache instead of leaving a ghost that can never be deleted.
+export const deleteAccount = async (userId) => {
+  const r = await call('delete', { userId });
+  if (!r.ok && r.status === 404 && /no such account/i.test(r.error || '')) return { ok: true, alreadyGone: true };
+  return r;
+};
 
 export const cachedUser = (id) => getDB().users.find(u => u.id === id) || null;
