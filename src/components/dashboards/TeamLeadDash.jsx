@@ -5,14 +5,11 @@ import StatCard from '../StatCard.jsx';
 import KpiSheet from '../KpiSheet.jsx';
 import TargetCard from './TargetCard.jsx';
 import DashGreeting from './DashGreeting.jsx';
-import SuccessGauge from '../SuccessGauge.jsx';
 import ConversionPanel from './ConversionPanel.jsx';
 import Mi from '../Mi.jsx';
 import { LoadingBlock } from '../Spinner.jsx';
 import { fmtBDT, scoreLead, scoreLabel, fmtAgo, leadDisplayStatus } from '../../lib/helpers.js';
-import { SRC_LABELS, ROLES } from '../../lib/constants.js';
 import { panelConfigFor } from '../../lib/funnel.js';
-import { Donut, Ring } from '../charts/Charts.jsx';
 import useActWindow from '../../hooks/useActWindow.js';
 import useLeadBook from '../../hooks/useLeadBook.js';
 import useRollup from '../../hooks/useRollup.js';
@@ -86,7 +83,7 @@ export default function TeamLeadDash() {
     start: rangeStart, end: rangeEnd,
     monthStart: (() => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d; })(),
   }), [user.teamId, teamKey, rangeStart, rangeEnd]); // eslint-disable-line react-hooks/exhaustive-deps -- teamKey stands in for teamUserIds
-  const { rollup, agents, acts, needBook } = useRollup(rollOpts);
+  const { rollup, acts, needBook } = useRollup(rollOpts);
   useLeadBook(needBook);
   const leads = getLeads(user);
 
@@ -138,7 +135,6 @@ export default function TeamLeadDash() {
   const pipe = rollup ? rollup.closing_value : bookClosing.reduce((s, l) => s + calcPipelineValue(l.id, db), 0);
   const wonN = rollup ? rollup.won : won.length;
   const lostN = rollup ? rollup.lost : lost.length;
-  const wr = wonN + lostN > 0 ? Math.round(wonN / (wonN + lostN) * 100) : 0;
   const siteVisits = rollup ? rollup.site_visits : leads.filter(l => l.siteVisitDoneDate && inRange(l.siteVisitDoneDate)).length;
   const newLeads = rollup ? rollup.total : leads.filter(l => inRange(l.createdAt)).length;
   const talkSecs = acts ? acts.talk_secs : teamActs.filter(a => a.type === 'CALL').reduce((s, a) => s + (a.durationSeconds || 0), 0);
@@ -185,34 +181,10 @@ export default function TeamLeadDash() {
     calls: acts?.last_call_at || maxTs(callRows, 'ts'),
   };
 
-  // Top performers in this team (by deals won, then revenue). Per-agent counts
-  // AND a revenue sum, so this is agent_lead_stats when 0011 is present and the
-  // same reduction over the book when it is not.
-  const byId = {}; (agents || []).forEach(a => { byId[a.userId] = a; });
-  const perf = teamUsers
-    .filter(u => [ROLES.AGENT, ROLES.TL].includes(u.role))
-    .map(u => {
-      if (agents) { const a = byId[u.id]; return { u, won: a?.won || 0, rev: a?.revenue || 0 }; }
-      const uLeads = leads.filter(l => l.assignedTo === u.id || (l.previousAssignees || []).includes(u.id));
-      const uWon = uLeads.filter(l => l.status === 'DEAL_CLOSED_WON');
-      return { u, won: uWon.length, rev: uWon.reduce((s, l) => s + (l.dealValue || 0), 0) };
-    })
-    .filter(p => p.won > 0 || p.rev > 0)
-    .sort((a, b) => b.won - a.won || b.rev - a.rev)
-    .slice(0, 5);
-
   // Chart data (team). The old current-status funnel lived here; it's replaced by
   // ConversionPanel's cumulative one, which reads as a real funnel (a Won lead now
   // also counts as Contacted, so the bars only ever descend).
   const panelCfg = panelConfigFor(user.role);
-  // Source mix — a GROUP BY, so it comes from the rollup's source_counts when
-  // available and from a tally over the book when not.
-  const srcC = {};
-  if (rollup) Object.assign(srcC, rollup.source_counts || {});
-  else leads.forEach(l => { srcC[l.source] = (srcC[l.source] || 0) + 1; });
-  const srcColors = { META_ADS: '#FFFFFF', WHATSAPP_ADS: '#34D399', LINKEDIN: '#DDB948', HOTLINE: '#F0A92B', PERSONAL: '#2DD4BF', WEBSITE: '#F87171' };
-  const srcData = Object.entries(srcC).sort((a, b) => b[1] - a[1]).map(([s, c]) => ({ label: SRC_LABELS[s] || s, value: c, color: srcColors[s] || '#9CA3AF' }));
-
   return (
     <div className="iad-page">
       <DashGreeting user={user} sub={(() => {
@@ -221,13 +193,12 @@ export default function TeamLeadDash() {
         return holdsSent > 0 ? `${base} · ${holdsSent} hold ${holdsSent === 1 ? 'request' : 'requests'} sent` : base;
       })()} />
 
-      <div className="grid-4">
+      <div className="grid-3">
         <StatCard val={fmtBDT(rev)} label={hasRange ? 'Revenue' : 'Revenue This Month'} tone="good" sub="closed won" updated={upd.rev} onClick={() => setDetail({ title: 'Revenue · Deals Won', query: wonQ, total: wonN })} />
         <StatCard val={fmtBDT(pipe)} label="Pipeline Value" tone="accent" sub="to close" updated={upd.pipe} onClick={() => setDetail(offerCol
           ? { title: 'Pipeline · Deals to close', query: closingQ, total: rollup ? rollup.closing_count : closing.length, hasOffer: true }
           : { title: 'Pipeline · Deals to close', leads: closing, hasOffer: true })} />
         <StatCard val={wonN + '/' + (wonN + lostN)} label="Deals Won/Closed" sub="this period" onClick={() => setDetail({ title: 'Deals Closed', query: closedQ, total: wonN + lostN })} />
-        <StatCard val={wr + '%'} label="Win Rate" tone={wr >= 50 ? 'good' : ''} sub="closed won" onClick={() => setDetail({ title: 'Closed Deals (Won + Lost)', query: closedQ, total: wonN + lostN })} />
       </div>
       <div className="grid-4">
         <StatCard val={newLeads} label={hasRange ? 'New Customers' : 'New This Month'} sub="leads in" updated={upd.newLeads} onClick={() => setDetail({ title: 'New Customers', query: newLeadsQ, total: newLeads })} />
@@ -258,46 +229,12 @@ export default function TeamLeadDash() {
           </div>
         </div>
 
-        {/* Rail: target + top performers */}
+        {/* Rail: target */}
         <aside className="iad-rail">
           <TargetCard user={user} />
-          <SuccessGauge user={user} />
-          <div className="iad-queue">
-            <div className="iad-q-hd">
-              <span className="iad-q-ttl">Top performers</span>
-            </div>
-            {perf.length === 0 ? (
-              <div className="iad-q-empty iad-q-empty-quiet"><span>No closed deals yet.</span></div>
-            ) : (
-              <div className="iad-q-list">
-                {perf.map((p, i) => (
-                  <div key={p.u.id} className="iad-q-row">
-                    <div className="iad-mt-time">#{i + 1}</div>
-                    <div className="iad-q-info">
-                      <div className="iad-q-name">{p.u.name}</div>
-                      <div className="iad-q-meta">{p.won} won · {fmtBDT(p.rev)}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </aside>
       </div>
 
-      {/* Team analytics */}
-      <div className="grid-2" style={{ marginTop: '4px' }}>
-        <div className="analytics-card">
-          <div className="ac-hd"><Mi>donut_large</Mi>Leads by Source</div>
-          <div className="ac-body"><Donut data={srcData} centerVal={leads.length} centerSub="leads" /></div>
-        </div>
-        <div className="analytics-card">
-          <div className="ac-hd"><Mi>military_tech</Mi>Win Rate</div>
-          <div className="ac-body" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <Ring pct={wr} size={120} thickness={12} label="closed won" />
-          </div>
-        </div>
-      </div>
       <KpiSheet detail={detail} onClose={() => setDetail(null)} onLead={(id) => { setDetail(null); setPanLead(id); }} />
     </div>
   );

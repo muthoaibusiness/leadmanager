@@ -598,6 +598,14 @@ export default function App() {
     let freshDB;
     if (sbData && sbData.users && sbData.users.length) {
       freshDB = (local && local.users && local.users.length) ? mergeDB(sbData, local) : sbData;
+      // MANAGEMENT and MASTER are sent the whole company's accounts, so for them the
+      // cloud list is complete: a cached account it no longer lists was deleted
+      // elsewhere (Supabase, another admin, another device) and must go, or it sits
+      // in Accounts forever. Narrower roles get a partial list, so they keep the merge.
+      if (freshDB !== sbData && (forUser?.role === 'MANAGEMENT' || forUser?.role === 'MASTER')) {
+        const cloudIds = new Set(sbData.users.map(u => u.id));
+        freshDB.users = freshDB.users.filter(u => cloudIds.has(u.id) || u.id === forUser.id);
+      }
     } else {
       freshDB = (local.users && local.users.length) ? local : seedDB();
     }
