@@ -49,7 +49,10 @@ export function AppProvider({ children }) {
   const [bookProj, setBookProj] = useState(boot.snap.bookProj || null); // Booking: the open project (null = the project list)
   const [planEdit, setPlanEdit] = useState(null);
   const [bookSel, setBookSel] = useState(null);    // booking id for detail modal
-  const [createUserRoles, setCreateUserRoles] = useState([]);
+  const [createUserRoles, setCreateUserRolesRaw] = useState([]);
+  // The team a new account is created into (Users & Accounts → a team's Add agent); null = the server's default. Every opener names the roles, so setting them also clears a team left by an earlier opener.
+  const [createUserTeam, setCreateUserTeam] = useState(null);
+  const setCreateUserRoles = useCallback((roles, teamId = null) => { setCreateUserRolesRaw(roles); setCreateUserTeam(teamId); }, []);
   const [editUser, setEditUser] = useState(null);   // agent obj for edit-agent modal
   const [deleteUserId, setDeleteUserId] = useState(null);
   const [importData, setImportData] = useState(null);
@@ -238,7 +241,7 @@ export function AppProvider({ children }) {
     planSel, setPlanSel,
     planEdit, setPlanEdit,
     bookSel, setBookSel,
-    createUserRoles, setCreateUserRoles,
+    createUserRoles, setCreateUserRoles, createUserTeam,
     editUser, setEditUser,
     deleteUserId, setDeleteUserId,
     importData, setImportData,

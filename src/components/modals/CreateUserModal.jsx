@@ -2,9 +2,10 @@ import { useRef, useState, useEffect, useId } from 'react';
 import Mi from '../Mi.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { getDB, addNotifs } from '../../lib/db.js';
-import { createAccount } from '../../lib/accessAdmin.js';
+import { createAccount, setFeatures } from '../../lib/accessAdmin.js';
 import { rlabel } from '../../lib/helpers.js';
-import { ROLES } from '../../lib/constants.js';
+import { ROLES, defaultFeatures } from '../../lib/constants.js';
+import FeatureEditor from '../FeatureEditor.jsx';
 import useDiscardGuard from '../../hooks/useDiscardGuard.js';
 import useChanged from '../../hooks/useChanged.js';
 import BkSelect from '../booking/BkSelect.jsx';
@@ -13,7 +14,7 @@ import '../project/AddPropertyWizard.css';
 import '../views/AccountsView.css';
 
 export default function CreateUserModal() {
-  const { modal, closeModal, user, createUserRoles, refreshDB, showToast, setCredInfo, openModal } = useApp();
+  const { modal, closeModal, user, createUserRoles, createUserTeam, refreshDB, showToast, setCredInfo, openModal } = useApp();
   const uid = useId(); // field ids, so each <label htmlFor> points at its field
   const isOpen = modal === 'create-user';
   const [err, setErr] = useState('');
@@ -24,6 +25,12 @@ export default function CreateUserModal() {
   const emailRef = useRef();
   const passRef = useRef();
   const [role, setRole] = useState('');
+  // Opened from a team's Add agent: the account is an Agent in that team, and the form also sets its extra access.
+  const team = createUserTeam && createUserTeam !== 'new' ? (getDB().teams || []).find(t => t.id === createUserTeam) : null;
+  const newTeam = createUserTeam === 'new';
+  const baseFeat = () => new Set(defaultFeatures(ROLES.AGENT));
+  const [feat, setFeat] = useState(baseFeat);
+  const toggleFeat = (k) => setFeat(f => { const n = new Set(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const baselineRef = useRef('');
 
   // Everything the form holds, as one string; the copy taken on open is the
@@ -31,13 +38,14 @@ export default function CreateUserModal() {
   // so its value then is the baseline, not the first role.
   const formKey = () => JSON.stringify([
     nameRef.current?.value.trim() || '', phoneRef.current?.value.trim() || '',
-    emailRef.current?.value.trim() || '', passRef.current?.value || '', role,
+    emailRef.current?.value.trim() || '', passRef.current?.value || '', role, [...feat].sort(),
   ]);
 
   if (useChanged(isOpen) && isOpen) {
     setErr('');
     setShowPw(false);
     setRole('');
+    setFeat(baseFeat());
   }
   // The fields are uncontrolled, so clearing them is DOM work for after commit.
   useEffect(() => {
@@ -73,8 +81,14 @@ export default function CreateUserModal() {
     // The access-admin function creates the sign-in and the CRM row together,
     // checks the email across every tenant, and refuses roles above the caller.
     setErr('');
-    const res = await createAccount({ name, email, password: pass, phone, role });
+    const res = await createAccount({ name, email, password: pass, phone, role, ...(team ? { teamId: team.id } : {}) });
     if (!res.ok) { setErr(res.error); return; }
+    // Extra access picked in the form: only a list that differs from the Agent defaults is saved, so a plain agent keeps following the defaults.
+    const base = baseFeat();
+    if (team && res.user?.id && (feat.size !== base.size || [...feat].some(k => !base.has(k)))) {
+      const f = await setFeatures(res.user.id, [...feat]);
+      if (!f.ok) showToast('Account created, but its extra access was not saved: ' + f.error, 'err');
+    }
 
     if (role === ROLES.TL) {
       const newDb = getDB();
@@ -98,10 +112,11 @@ export default function CreateUserModal() {
     <div className="pw-scrim" {...guard.backdropProps}>
       <div className="bk acx-modal" role="dialog" aria-modal="true" aria-labelledby={`${uid}t`} {...guard.modalProps}>
         <header className="pw-head">
-          <div className="acx-mt"><span className="bk-eyebrow">New account</span><h3 id={`${uid}t`}>Create account</h3></div>
+          <div className="acx-mt"><span className="bk-eyebrow">{team ? `In ${team.name}` : newTeam ? 'New team' : 'New account'}</span><h3 id={`${uid}t`}>{team ? 'Add agent' : newTeam ? 'Create team' : 'Create account'}</h3></div>
           <button type="button" className="bk-close" aria-label="Close" onClick={guard.requestClose}><Mi>close</Mi></button>
         </header>
         <div className="pw-body">
+          {newTeam && <div className="m-hint"><Mi>groups</Mi>A team starts with its owner's account and is named after them. Add the agents inside the team afterwards.</div>}
           {createUserRoles.length > 1 && (
             <div className="pw-f"><span className="bk-cap">Role</span>
               <BkSelect label="Role" value={pickedRole} onChange={setRole} options={createUserRoles.map(r => ({ value: r, label: rlabel(r) }))} /></div>
@@ -117,6 +132,12 @@ export default function CreateUserModal() {
               <button type="button" className="bk-close" aria-label={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw(v => !v)}><Mi>{showPw ? 'visibility_off' : 'visibility'}</Mi></button>
             </div>
           </div>
+          {team && (
+            <div className="acp acp-feat">
+              <div className="acp-feat-h"><span className="bk-cap">Access <b className="acx-cnt">{feat.size} on</b></span></div>
+              <FeatureEditor value={feat} onToggle={toggleFeat} />
+            </div>
+          )}
           {err && <div className="pw-warn" role="alert"><Mi>error</Mi>{err}</div>}
         </div>
         <footer className="pw-foot">

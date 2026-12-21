@@ -6,7 +6,7 @@ import BkSelect from '../booking/BkSelect.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { getDB, unassignDeletedUser } from '../../lib/db.js';
 import { deleteAccount } from '../../lib/accessAdmin.js';
-import { rlabel } from '../../lib/helpers.js';
+import { typeLabel, extraAccess } from '../../lib/accessView.js';
 import { ROLES, canSee } from '../../lib/constants.js';
 import { useProjectToast } from '../project/projectToast.js';
 import useLeadCounts from '../../hooks/useLeadCounts.js';
@@ -23,17 +23,28 @@ import './AccountsView.css';
 // their card (team stats, team mates). Access is the second tab.
 
 const SIZES = [10, 25, 50];
-// Role pill, one colour per role; Management carries the bolt.
-const ROLE_TONE = { MANAGEMENT: 'mgmt', TEAM_LEAD: 'tl', AGENT: 'agent', MEETING_AGENT: 'agent', EXECUTIVE: 'exec' };
-const RoleBadge = ({ role }) => (
-  <span className={`acx-role t-${ROLE_TONE[role] || 'agent'}`}>
-    {role === ROLES.MGMT ? <Mi aria-hidden="true">bolt</Mi> : <i aria-hidden="true" />}
-    {rlabel(role)}
+// Everyone in a team is an Agent; only Management reads as Admin. What sets people apart is the extra access shown beside it.
+const TypeBadge = ({ u }) => (
+  <span className={`acx-role t-${u.role === ROLES.MGMT ? 'mgmt' : 'agent'}`}>
+    {u.role === ROLES.MGMT ? <Mi aria-hidden="true">bolt</Mi> : <i aria-hidden="true" />}
+    {typeLabel(u)}
   </span>
 );
+// The switched-on extras as chips: the first three, then "+N". Management has everything, so it says so.
+const ExtraChips = ({ u }) => {
+  if (u.role === ROLES.MGMT) return <span className="acx-xc all">Full access</span>;
+  const x = extraAccess(u);
+  if (!x.length) return <span className="acx-muted">Standard access</span>;
+  return (
+    <span className="acx-xcs">
+      {x.slice(0, 3).map(l => <span key={l} className="acx-xc">{l}</span>)}
+      {x.length > 3 && <span className="acx-xc more" title={x.slice(3).join(', ')}>+{x.length - 3}</span>}
+    </span>
+  );
+};
 // "1 account" / "3 accounts", never "account(s)".
 const nAccounts = (n) => `${n} account${n === 1 ? '' : 's'}`;
-// Team Lead first, then Agent, Executive, Management, so a team reads top-down when sorted by team.
+// The team's owner first, then the agents, then Management, so a team reads top-down.
 const ROLE_ORDER = { TEAM_LEAD: 0, AGENT: 1, MEETING_AGENT: 1, EXECUTIVE: 2, MANAGEMENT: 3 };
 const toggleIn = (set, id) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n; };
 
@@ -60,6 +71,11 @@ export default function AccountsView() {
   const [page, setPage] = useNavState('accounts.page', 0);
   const [size, setSize] = useNavState('accounts.size', 10);
   const [tab, setTab] = useNavState('accounts.tab', 'users');
+  // Users tab: the team cards (default) or the flat list of everyone; teamSel is the open team's id, or '_mgmt' / '_none' for the two company-wide groups.
+  const [mode, setMode] = useNavState('accounts.mode', 'teams');
+  const [teamSel, setTeamSel] = useNavState('accounts.team', null);
+  // A team deleted since the link was made falls back to the cards.
+  const sel = teamSel === '_mgmt' || teamSel === '_none' || teamById[teamSel] ? teamSel : null;
   // The View card: an id, so a deleted account simply closes it.
   const [detailId, setDetailId] = useState(null);
   const viewRef = useRef(null);   // the View button that opened the card; focus goes back to it
@@ -94,6 +110,7 @@ export default function AccountsView() {
     const spec = {};
     teams.forEach(t => {
       spec['won:' + t.id] = { user, involved: true, extra: [eq('team_id', t.id), eq('status', 'DEAL_CLOSED_WON')] };
+      spec['all:' + t.id] = { user, involved: true, extra: [eq('team_id', t.id)] };
     });
     return spec;
   }, [user, teamKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -105,17 +122,21 @@ export default function AccountsView() {
 
 
 
+  // Which account belongs to which card: a team (its owner and members), Management, or nobody's team.
+  const inGroup = (u, sel) => (sel === '_mgmt' ? u.role === ROLES.MGMT : sel === '_none' ? !teamOf(u) && u.role !== ROLES.MGMT : teamOf(u)?.id === sel);
+
   // ── roster ──
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
     return coUsers
+      .filter(u => !sel || inGroup(u, sel))
       .filter(u => !term || (u.name || '').toLowerCase().includes(term) || (u.email || '').toLowerCase().includes(term) || (u.phone || '').includes(term))
       .sort((a, b) => {
         const ta = teamOf(a)?.name, tb = teamOf(b)?.name;
         if (ta !== tb) return !ta ? 1 : !tb ? -1 : ta.localeCompare(tb);
         return (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || byName(a, b);
       });
-  }, [dbVersion, q]); // eslint-disable-line react-hooks/exhaustive-deps -- coUsers is re-derived from db each render; dbVersion tracks it
+  }, [dbVersion, q, sel]); // eslint-disable-line react-hooks/exhaustive-deps -- coUsers is re-derived from db each render; dbVersion tracks it
 
   const pages = Math.max(1, Math.ceil(list.length / size));
   const curPage = Math.min(page, pages - 1);
@@ -171,7 +192,7 @@ export default function AccountsView() {
           <Avatar name={u.name} avatar={u.avatar} className="ui-av acx-av acx-av-lg" />
           <div className="acx-dhd-t">
             <h3 id="acx-dname">{u.name}{self && <span className="acx-tag">you</span>}</h3>
-            <RoleBadge role={u.role} />
+            <TypeBadge u={u} />
           </div>
           <button type="button" className="bk-close" onClick={closeDetail} aria-label="Close" autoFocus><Mi>close</Mi></button>
         </div>
@@ -198,7 +219,7 @@ export default function AccountsView() {
             {mates.length
               ? <div className="acx-mates">{mates.map(m => (
                   <button key={m.id} type="button" className="bk-chip" onClick={() => openLeads(m.id)} title={`Open ${m.name}'s leads`}>
-                    <Mi>person</Mi>{m.name}<i>{rlabel(m.role)}</i>
+                    <Mi>person</Mi>{m.name}<i>{typeLabel(m)}</i>
                   </button>
                 ))}</div>
               : <span className="acx-muted">{team ? 'No agents yet' : u.role === ROLES.EXEC ? 'Custom-access account · not in a team' : 'Not in a team'}</span>}
@@ -229,10 +250,78 @@ export default function AccountsView() {
 
   const kpis = [
     ['group', 'Total accounts', counts.total, counts.inactive ? `${counts.inactive} inactive` : 'all active'],
-    ['supervisor_account', 'Team leads', counts[ROLES.TL] || 0, `${teams.length} team${teams.length === 1 ? '' : 's'}`],
-    ['support_agent', 'Agents', counts[ROLES.AGENT] || 0, 'front line'],
-    ['bolt', 'Management', counts[ROLES.MGMT] || 0, 'full access'],
+    ['groups', 'Teams', teams.length, 'each with its agents'],
+    ['support_agent', 'Agents', counts.total - (counts[ROLES.MGMT] || 0), 'in a team or not'],
+    ['bolt', 'Admins', counts[ROLES.MGMT] || 0, 'full access'],
   ];
+
+  // ── team cards ──
+  const term = q.trim().toLowerCase();
+  const personMatch = (u) => !term || (u.name || '').toLowerCase().includes(term) || (u.email || '').toLowerCase().includes(term) || (u.phone || '').includes(term);
+  const membersOf = (t) => coUsers.filter(u => teamOf(u)?.id === t.id).sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || byName(a, b));
+  const cards = teams
+    .map(t => ({ id: t.id, name: t.name || 'Team', owner: coUsers.find(u => u.id === t.leadId), members: membersOf(t) }))
+    .filter(c => !term || c.name.toLowerCase().includes(term) || (c.owner?.name || '').toLowerCase().includes(term) || c.members.some(personMatch))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const groups = [
+    ['_mgmt', 'Management', 'Sees the whole company. Not part of a team.', coUsers.filter(u => u.role === ROLES.MGMT)],
+    ['_none', 'Not in a team', 'Accounts that were never placed in a team.', coUsers.filter(u => !teamOf(u) && u.role !== ROLES.MGMT)],
+  ].filter(([, , , list]) => list.length && (!term || list.some(personMatch)));
+  const showCards = mode === 'teams' && !sel;
+  const openTeam = (id) => { setTeamSel(id); setSelected(new Set()); setPage(0); setQ(''); };
+  const closeTeam = () => { setTeamSel(null); setSelected(new Set()); setPage(0); setQ(''); };
+  const selTeam = sel && teamById[sel] ? teamById[sel] : null;
+  const selTitle = selTeam ? (selTeam.name || 'Team') : sel === '_mgmt' ? 'Management' : sel === '_none' ? 'Not in a team' : '';
+  const selOwner = selTeam ? coUsers.find(u => u.id === selTeam.leadId) : null;
+  const Heads = ({ people }) => (
+    <span className="acx-heads">
+      {people.slice(0, 4).map(m => <Avatar key={m.id} name={m.name} avatar={m.avatar} className="ui-av acx-hav" />)}
+      <small>{nAccounts(people.length)}</small>
+    </span>
+  );
+  const cardsEl = (
+    <section className="acx-cards" aria-label="Teams">
+      {cards.length === 0 && groups.length === 0 ? (
+        <div className="bk-empty bk-empty-lg">
+          <Mi>{term ? 'search_off' : 'groups'}</Mi>
+          <b>{term ? 'No team or account matches' : 'No teams yet'}</b>
+          <span>{term ? 'Try a different word.' : 'Create a team to start. It begins with its owner’s account.'}</span>
+        </div>
+      ) : (
+        <>
+          <div className="acx-grid">
+            {cards.map(c => (
+              <button key={c.id} type="button" className="acx-tc" onClick={() => openTeam(c.id)}>
+                <span className="acx-tc-hd">
+                  <span className="acx-tc-mk" aria-hidden="true">{c.name.trim()[0]?.toUpperCase() || 'T'}</span>
+                  <span className="acx-tc-nm"><b>{c.name}</b><small>{c.owner ? `Owner: ${c.owner.name}` : 'No owner yet'}</small></span>
+                  <Mi aria-hidden="true">chevron_right</Mi>
+                </span>
+                <Heads people={c.members} />
+                <span className="acx-tc-st">
+                  <span><small>Leads</small><b>{num('all:' + c.id)}</b></span>
+                  <span><small>Won</small><b className="acx-won">{num('won:' + c.id)}</b></span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {groups.length > 0 && (
+            <>
+              <span className="bk-cap acx-gl">Company-wide, not a team</span>
+              <div className="acx-grid">
+                {groups.map(([id, name, note, people]) => (
+                  <button key={id} type="button" className="acx-tc dash" onClick={() => openTeam(id)}>
+                    <span className="acx-tc-nm"><b>{name}</b><small>{note}</small></span>
+                    <Heads people={people} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
 
   return (
     <div className="bk acx">
@@ -249,11 +338,18 @@ export default function AccountsView() {
           ))}
         </div>
 
+        {sel && (
+          <div className={`acx-th${pt === 'stats' ? ' anx-pt-hide' : ''}`}>
+            <button type="button" className="bk-btn" onClick={closeTeam}><Mi>arrow_back</Mi>Teams</button>
+            <div className="acx-th-t"><h2>{selTitle}</h2><span className="acx-muted">{selOwner ? `Owner: ${selOwner.name} · ` : ''}{nAccounts(list.length)}</span></div>
+            {selTeam && <button type="button" className="bk-btn primary" onClick={() => { setCreateUserRoles([ROLES.AGENT], selTeam.id); openModal('create-user'); }}><Mi>person_add</Mi>Add agent</button>}
+          </div>
+        )}
         <div className={`acx-toolbar${pt === 'stats' ? ' anx-pt-hide' : ''}`}>
         <div className="rqx-bar">
           <label className="bk-search rqx-search">
             <Mi>search</Mi>
-            <input value={q} onChange={e => setF(setQ)(e.target.value)} placeholder="Search name, email or phone" aria-label="Search users" />
+            <input value={q} onChange={e => setF(setQ)(e.target.value)} placeholder={showCards ? 'Search teams or people' : 'Search name, email or phone'} aria-label="Search users" />
             {q && <button type="button" className="bk-close" aria-label="Clear search" onClick={() => setF(setQ)('')}><Mi>close</Mi></button>}
           </label>
         </div>
@@ -267,12 +363,20 @@ export default function AccountsView() {
             </div>
           ) : <span />}
           <div className="acx-acts-r">
-            <button type="button" className="bk-btn primary" onClick={() => { setCreateUserRoles([ROLES.TL]); openModal('create-user'); }}><Mi>add</Mi>Add user</button>
+            {!sel && (
+              <div className="rqx-tabs acx-mode" role="tablist" aria-label="Show">
+                {[['teams', 'Teams', 'groups'], ['all', 'All users', 'group']].map(([k, l, ic]) => (
+                  <button key={k} type="button" role="tab" className="bk-chip" aria-selected={mode === k} aria-pressed={mode === k} onClick={() => { setMode(k); setPage(0); }}><Mi>{ic}</Mi>{l}</button>
+                ))}
+              </div>
+            )}
+            {!sel && <button type="button" className="bk-btn primary" onClick={() => { setCreateUserRoles([ROLES.TL], 'new'); openModal('create-user'); }}><Mi>add</Mi>New team</button>}
           </div>
         </div>
         </div>
 
-        <section className={`rqx-card acx-card${pt === 'stats' ? ' anx-pt-hide' : ''}`} aria-label="Users">
+        <div className={pt === 'stats' ? 'anx-pt-hide' : undefined}>{showCards && cardsEl}</div>
+        {!showCards && <section className={`rqx-card acx-card${pt === 'stats' ? ' anx-pt-hide' : ''}`} aria-label="Users">
           {pageRows.length === 0 ? (
             <div className="bk-empty bk-empty-lg">
               <Mi>{filtered ? 'search_off' : 'group'}</Mi>
@@ -290,7 +394,7 @@ export default function AccountsView() {
                         <Mi>{allOn ? 'check_box' : 'check_box_outline_blank'}</Mi>
                       </button>
                     </th>
-                    <th>Name</th><th>Role</th><th>Team</th><th>Email</th><th aria-label="Actions" />
+                    <th>Name</th><th>Type</th><th>Extra access</th>{!sel && <th>Team</th>}<th>Email</th><th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -314,8 +418,9 @@ export default function AccountsView() {
                             {u.isActive === false && <span className="acx-tag off">inactive</span>}
                           </span>
                         </td>
-                        <td><RoleBadge role={u.role} /></td>
-                        <td className="acx-muted">{team ? team.name : '—'}</td>
+                        <td><TypeBadge u={u} /></td>
+                        <td><ExtraChips u={u} /></td>
+                        {!sel && <td className="acx-muted">{team ? team.name : '—'}</td>}
                         <td>{u.email ? <a className="acx-link" href={`mailto:${u.email}`} title={u.email}>{u.email}</a> : <span className="acx-muted">—</span>}</td>
                         <td className="acx-c-act">
                           <button type="button" className="acx-ib" title="Edit access" aria-label={`Edit ${u.name}`} onClick={() => { setEditUser(u); openModal('edit-agent'); }}><Mi>tune</Mi></button>
@@ -341,7 +446,7 @@ export default function AccountsView() {
               <button type="button" className="bk-zbtn" aria-label="Next page" disabled={curPage >= pages - 1} onClick={() => setPage(curPage + 1)}><Mi>chevron_right</Mi></button>
             </div>
           </div>
-        </section>
+        </section>}
       </div>
 
       {detail && (

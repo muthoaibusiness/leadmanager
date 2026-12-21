@@ -241,3 +241,31 @@
   #root .acx-kpis .rqi-ks, #root .acx-kpis .rqi-ki { display: none; }
 }
 /* ds-allow-hardcode:end */
+
+/* ── Teams: one card per team, then the account list inside it ── */
+.acx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.acx-gl { margin: 26px 0 12px; text-transform: uppercase; letter-spacing: .1em; }
+.acx-tc { display: grid; gap: 14px; text-align: left; padding: 18px; border: 1px solid var(--bk-line); border-radius: var(--rad-14, 14px); background: var(--bk-bg); color: var(--bk-fg); font: inherit; cursor: pointer; }
+.acx-tc:hover, .acx-tc:focus-visible { border-color: var(--bk-accent); }
+.acx-tc.dash { border-style: dashed; }
+.acx-tc-hd { display: flex; align-items: center; gap: 12px; }
+.acx-tc-hd > .mi { margin-left: auto; color: var(--bk-muted); }
+.acx-tc-mk { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: var(--rad-12, 12px); background: var(--bk-accent-soft); color: var(--bk-accent); font-family: var(--bk-display); font-weight: 700; font-size: 17px; }
+.acx-tc-nm { display: grid; min-width: 0; gap: 2px; }
+.acx-tc-nm b { font-size: 16.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-tc-nm small { font-size: 13px; color: var(--bk-muted); }
+.acx-heads { display: flex; align-items: center; }
+.acx-hav { width: 30px; height: 30px; flex: none; margin-right: -8px; border: 2px solid var(--bk-bg); font-size: 11px; }
+.acx-heads small { margin-left: 18px; font-size: 13px; color: var(--bk-muted); }
+.acx-tc-st { display: flex; gap: 10px; }
+.acx-tc-st > span { flex: 1; display: grid; gap: 2px; padding: 9px 12px; border-radius: var(--rad-10, 10px); background: var(--bk-surface2, var(--bk-bg)); }
+.acx-tc-st small { font-size: 12px; color: var(--bk-muted); }
+.acx-tc-st b { font-size: 18px; font-weight: 700; }
+.acx-th { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.acx-th-t { display: grid; gap: 2px; margin-right: auto; min-width: 0; }
+.acx-th-t h2 { margin: 0; font-family: var(--bk-display); font-size: 22px; font-weight: 700; }
+.acx-mode { display: inline-flex; gap: 6px; }
+.acx-xcs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.acx-xc { display: inline-block; padding: 3px 10px; border-radius: var(--rad-6, 6px); background: var(--bk-accent-soft); color: var(--bk-accent); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.acx-xc.more { background: var(--bk-surface2, var(--bk-bg)); color: var(--bk-muted); border: 1px solid var(--bk-line); }
+.acx-xc.all { background: transparent; border: 1px solid var(--bk-line); color: var(--bk-muted); }

@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext.jsx';
 import useChanged from '../../hooks/useChanged.js';
 import { getProperties, updateProfile } from '../../lib/db.js';
 import { setFeatures, setProjects, setProfile } from '../../lib/accessAdmin.js';
-import { rlabel } from '../../lib/helpers.js';
+import { typeLabel } from '../../lib/accessView.js';
 import { ROLES, canManageUser, initialFeatures } from '../../lib/constants.js';
 import { planProjects, projectsFor } from '../../lib/projects.js';
 import FeatureEditor from '../FeatureEditor.jsx';
@@ -97,7 +97,7 @@ export default function EditAgentModal() {
       <div className="bk acx-modal" role="dialog" aria-modal="true" aria-labelledby="eam-t">
         <header className="pw-head">
           <div className="acx-mt"><h3 id="eam-t">{a.name}</h3></div>
-          <span className={`acx-role t-${{ MANAGEMENT: 'mgmt', TEAM_LEAD: 'tl', EXECUTIVE: 'exec' }[a.role] || 'agent'}`}><i aria-hidden="true" />{rlabel(a.role)}</span>
+          <span className={`acx-role t-${a.role === ROLES.MGMT ? 'mgmt' : 'agent'}`}><i aria-hidden="true" />{typeLabel(a)}</span>
           <button type="button" className="bk-close" aria-label="Close" onClick={closeModal}><Mi>close</Mi></button>
         </header>
 
